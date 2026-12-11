@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Build output
+build/
+dist/
+
+# Next.js and web tooling
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+apps/web/coverage/
+apps/web/playwright-report/
+apps/web/test-results/
+apps/web/blob-report/
+
+# Local data, secrets and credentials
+.env
+.env.*
+!.env.example
+.data/
+*.pem
+*.key
+*.p12
+
+# Editors and operating systems
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json

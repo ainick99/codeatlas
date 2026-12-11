@@ -1,0 +1,6 @@
+packages:
+  - apps/web
+
+# pnpm 12 defaults kept on purpose (see docs/operations/LOCAL_DEVELOPMENT.md):
+# - minimumReleaseAge 1440: versions younger than one day aren't installed;
+# - dependency build scripts are refused unless listed under `allowBuilds` (none needed so far).

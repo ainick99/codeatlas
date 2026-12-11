@@ -1,0 +1,16 @@
+# Normalize text files to LF in the repository and the working tree on every platform.
+# Shell scripts, Dockerfiles and Caddyfiles break in Linux containers with CRLF.
+* text=auto eol=lf
+
+# Binary files: never convert or diff as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.gz binary
+*.tgz binary

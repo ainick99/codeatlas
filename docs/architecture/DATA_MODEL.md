@@ -1,0 +1,392 @@
+# CodeAtlas Cloud Studio — Data Model
+
+| | |
+|---|---|
+| **Status** | Draft for owner review (Milestone 1); tables are created in Milestones 3–8 |
+| **Date** | 2026-12-11 |
+| **Related** | [System design](SYSTEM_DESIGN.md) · [Threat model](THREAT_MODEL.md) · [ADR-0008 tenant isolation](decisions/0008-tenant-isolation-rls.md) |
+
+This is the logical model. Column lists show the columns that matter for behavior, integrity and
+security; migrations in each milestone are the exact definition and must keep this document in
+sync.
+
+---
+
+## 1. Conventions
+
+| Topic | Rule |
+|---|---|
+| Primary keys | UUIDv7 generated in the application (`uuid.uuid7()` is in the Python 3.14 standard library, checked locally). Time-ordered keys keep B-tree inserts local. They reveal creation time, which is acceptable for these resources. |
+| Time | `timestamptz`, stored in UTC; `created_at` on every table, `updated_at` where rows change |
+| Names | snake_case tables and columns; plural table names |
+| Enumerations | `text` columns with `CHECK` constraints (easier to evolve than PostgreSQL enum types) |
+| JSON | `jsonb` only for bounded, non-queried metadata (statistics, adapter versions); never for data that needs constraints |
+| Text limits | Every free-text column has a length `CHECK`; analysis text (signatures, docstring excerpts) is truncated by the sandbox before it reaches the database |
+| Soft delete | `deleted_at` on workspaces and projects only; everything else is deleted for real by purge jobs |
+| Tenancy | Every workspace-owned table has `organization_id uuid NOT NULL` (see §3) |
+
+## 2. Entity overview
+
+### 2.1 Identity, tenancy, projects, jobs and audit
+
+```mermaid
+erDiagram
+    USERS ||--o{ USER_SESSIONS : "signs in with"
+    USERS ||--o{ PASSWORD_RESET_TOKENS : "requests"
+    USERS ||--o{ EMAIL_VERIFICATION_TOKENS : "verifies with"
+    USERS ||--o{ SECURITY_EVENTS : "subject of"
+    USERS ||--o{ EMAIL_OUTBOX : "receives"
+    USERS ||--o{ MEMBERSHIPS : "holds"
+    ORGANIZATIONS ||--o{ MEMBERSHIPS : "grants"
+    ORGANIZATIONS ||--o{ PROJECTS : "owns"
+    ORGANIZATIONS ||--o{ AUDIT_EVENTS : "records"
+    ORGANIZATIONS ||--o| AI_SETTINGS : "configures"
+    PROJECTS ||--o{ SOURCE_UPLOADS : "receives"
+    PROJECTS ||--o{ JOBS : "runs"
+    PROJECTS ||--o{ ANALYSIS_SNAPSHOTS : "has"
+    SOURCE_UPLOADS ||--o| ANALYSIS_SNAPSHOTS : "produces"
+    JOBS ||--o| ANALYSIS_SNAPSHOTS : "builds"
+
+    USERS {
+        uuid id PK
+        text email_normalized UK
+        text display_name
+        text password_hash "never returned"
+        timestamptz email_verified_at
+    }
+    USER_SESSIONS {
+        uuid id PK
+        uuid user_id FK
+        bytea token_hash UK "SHA-256 of cookie value"
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    ORGANIZATIONS {
+        uuid id PK
+        text name
+        text slug UK
+        timestamptz deleted_at
+    }
+    MEMBERSHIPS {
+        uuid organization_id PK, FK
+        uuid user_id PK, FK
+        text role "owner admin member viewer"
+    }
+    PROJECTS {
+        uuid id PK
+        uuid organization_id FK
+        text name
+        text slug
+        timestamptz deleted_at
+    }
+    SOURCE_UPLOADS {
+        uuid id PK
+        uuid organization_id FK
+        uuid project_id FK
+        text sha256
+        text status
+        text storage_key
+    }
+    JOBS {
+        uuid id PK
+        uuid organization_id FK
+        text kind
+        text status
+        int attempts
+        timestamptz lease_expires_at
+    }
+    ANALYSIS_SNAPSHOTS {
+        uuid id PK
+        uuid organization_id FK
+        uuid project_id FK
+        text status
+        text analyzer_version
+        text result_digest
+    }
+    AUDIT_EVENTS {
+        uuid id PK
+        uuid organization_id FK
+        uuid actor_user_id FK
+        text action
+        uuid project_id FK
+    }
+```
+
+### 2.2 Analysis snapshot
+
+```mermaid
+erDiagram
+    ANALYSIS_SNAPSHOTS ||--o{ SNAPSHOT_DIRECTORIES : "groups files into"
+    ANALYSIS_SNAPSHOTS ||--o{ SNAPSHOT_FILES : "inventories"
+    SNAPSHOT_DIRECTORIES ||--o{ SNAPSHOT_FILES : "contains"
+    SNAPSHOT_FILES ||--o{ SYMBOLS : "defines"
+    SNAPSHOT_FILES ||--o{ DEPENDENCY_EDGES : "imports from"
+    SNAPSHOT_FILES |o--o{ DEPENDENCY_EDGES : "is the target of"
+    SYMBOLS ||--o{ SYMBOL_REFERENCES : "refers from"
+    SNAPSHOT_FILES ||--o{ DIAGNOSTICS : "reports"
+    ANALYSIS_SNAPSHOTS ||--o{ DOCUMENTS : "is documented by"
+    BLOBS ||--o{ SNAPSHOT_FILES : "stores content of"
+
+    SNAPSHOT_FILES {
+        uuid id PK
+        uuid organization_id FK
+        uuid snapshot_id FK
+        text path "normalized logical path"
+        text language
+        text analysis_status
+        text content_sha256 FK
+    }
+    SYMBOLS {
+        uuid id PK
+        uuid organization_id FK
+        uuid snapshot_id FK
+        uuid file_id FK
+        uuid parent_symbol_id FK
+        text kind
+        text qualified_name
+        int start_line
+        int end_line
+    }
+    DEPENDENCY_EDGES {
+        uuid id PK
+        uuid organization_id FK
+        uuid snapshot_id FK
+        uuid source_file_id FK
+        uuid target_file_id FK "null unless resolved"
+        text specifier
+        text resolution
+        int line
+    }
+    BLOBS {
+        uuid organization_id PK
+        text sha256 PK
+        bigint size_bytes
+        text storage_key
+    }
+```
+
+## 3. Tenant scoping
+
+### 3.1 Table categories
+
+| Category | Tables | Isolation mechanism |
+|---|---|---|
+| **Global, user-owned** | `users`, `user_sessions`, `password_reset_tokens`, `email_verification_tokens`, `security_events`, `email_outbox` | Accessed only by `identity` code paths keyed by the authenticated user ID or a token hash; never listed across users |
+| **Global, system** | `rate_limit_buckets`, Alembic version table | No user-facing reads |
+| **Tenant root** | `organizations` | RLS: visible when it is the current workspace or the current user is a member |
+| **Tenant-owned** | `memberships`, `projects`, `source_uploads`, `jobs`, `analysis_snapshots`, `snapshot_directories`, `snapshot_files`, `symbols`, `dependency_edges`, `symbol_references`, `diagnostics`, `documents`, `blobs`, `ai_settings`, `ai_requests`, `audit_events`; later `invitations`, `usage_counters`, GitHub tables | `organization_id NOT NULL`, composite foreign keys, RLS enabled **and forced** |
+
+### 3.2 Enforcement layers
+
+1. The API resolves the workspace from the URL, checks membership and role, and only then opens a
+   transaction that sets `app.org_id` and `app.user_id` with `set_config(name, value, true)`
+   (transaction-local, so pooled connections can't leak context).
+2. Repository functions take a workspace context object and always filter by `organization_id`;
+   there is no "get by ID" without it.
+3. Row-level security policies on every tenant-owned table compare `organization_id` with the
+   transaction's `app.org_id`. Without a context, no rows are visible or writable (fail closed).
+4. The application roles (`codeatlas_app`, `codeatlas_worker`) don't own the tables and don't have
+   `BYPASSRLS`; `FORCE ROW LEVEL SECURITY` also covers the owner role used for migrations.
+
+Policy sketch (exact SQL is written and tested in Milestone 3):
+
+```sql
+CREATE FUNCTION app_org_id() RETURNS uuid LANGUAGE sql STABLE
+AS $$ SELECT nullif(current_setting('app.org_id', true), '')::uuid $$;
+
+CREATE FUNCTION app_user_id() RETURNS uuid LANGUAGE sql STABLE
+AS $$ SELECT nullif(current_setting('app.user_id', true), '')::uuid $$;
+
+ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE projects FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON projects
+    USING (organization_id = app_org_id())
+    WITH CHECK (organization_id = app_org_id());
+
+-- Memberships: a user can list their own memberships across workspaces.
+CREATE POLICY membership_visibility ON memberships
+    USING (organization_id = app_org_id() OR user_id = app_user_id())
+    WITH CHECK (organization_id = app_org_id());
+
+-- Jobs: the worker role claims across workspaces; the API role stays scoped.
+CREATE POLICY tenant_isolation ON jobs TO codeatlas_app
+    USING (organization_id = app_org_id()) WITH CHECK (organization_id = app_org_id());
+CREATE POLICY worker_claim ON jobs TO codeatlas_worker
+    USING (true) WITH CHECK (true);
+```
+
+The worker claims a job with the cross-workspace policy, then processes it in transactions whose
+`app.org_id` is the job's `organization_id`, so every other table stays scoped.
+
+### 3.3 Composite foreign keys
+
+Parents expose `UNIQUE (organization_id, id)` and children reference both columns, so a row can
+never point to a parent in another workspace even through an application bug:
+
+```sql
+ALTER TABLE projects ADD CONSTRAINT projects_org_id_key UNIQUE (organization_id, id);
+ALTER TABLE source_uploads ADD CONSTRAINT source_uploads_project_fk
+    FOREIGN KEY (organization_id, project_id) REFERENCES projects (organization_id, id);
+```
+
+The same pattern links snapshots to projects, files to snapshots, symbols and edges to files, and
+documents to snapshots.
+
+### 3.4 Automated checks
+
+- A schema test lists every table with an `organization_id` column and fails unless RLS is enabled
+  and forced and at least one policy exists.
+- DB-level tests run as `codeatlas_app` and assert that rows of another workspace are invisible and
+  that inserts with a foreign `organization_id` fail.
+- API-level tests cover every workspace-scoped route (see PRD AC-2).
+
+## 4. Entity catalog
+
+### 4.1 Identity (global)
+
+| Table | Key columns | Constraints and notes |
+|---|---|---|
+| `users` | `id`, `email` (as entered), `email_normalized` (trimmed, lowercased), `display_name`, `password_hash` (Argon2id encoded string), `password_changed_at`, `email_verified_at`, `last_login_at`, `disabled_at`, `created_at`, `updated_at` | `UNIQUE (email_normalized)`; `password_hash` has no response schema |
+| `user_sessions` | `id`, `user_id`, `token_hash` (SHA-256 of the cookie value), `created_at`, `last_seen_at`, `expires_at` (absolute), `revoked_at`, `user_agent` (truncated) | `UNIQUE (token_hash)`; idle expiry derived from `last_seen_at`; `last_seen_at` updated at most once a minute |
+| `password_reset_tokens` | `id`, `user_id`, `token_hash`, `created_at`, `expires_at` (30 min), `used_at` | Single use; creating a new token invalidates older unused ones |
+| `email_verification_tokens` | `id`, `user_id`, `email_normalized`, `token_hash`, `expires_at` (24 h), `used_at` | Bound to the email address being verified |
+| `security_events` | `id`, `user_id` (nullable for unknown accounts), `event_type`, `ip_address`, `user_agent`, `request_id`, `created_at` | Sign-in success and failure, resets, password changes, session revocations; 90-day retention |
+| `email_outbox` | `id`, `user_id`, `kind`, `status`, `attempts`, `run_after`, `locked_until`, `last_error_code`, `created_at`, `sent_at` | Holds no tokens: the worker creates the reset or verification token while sending, so raw tokens exist only in memory and in the email |
+| `rate_limit_buckets` | `key` (purpose plus hashed identifier), `window_start`, `count`, `blocked_until` | Upserted atomically; keys contain hashes, not raw emails or IPs |
+
+The CSRF token is not stored: it is an HMAC of the session ID under a server key ([ADR-0009](decisions/0009-authentication-sessions-csrf.md)).
+
+### 4.2 Tenancy
+
+| Table | Key columns | Constraints and notes |
+|---|---|---|
+| `organizations` | `id`, `name`, `slug`, `created_by`, `created_at`, `updated_at`, `deleted_at` | `UNIQUE (slug)`; soft delete then purge |
+| `memberships` | `organization_id`, `user_id`, `role`, `created_at`, `updated_at` | `PRIMARY KEY (organization_id, user_id)`; `role IN ('owner','admin','member','viewer')`; last-owner rule enforced in the service and by a deferred constraint trigger |
+
+### 4.3 Projects, uploads and jobs
+
+| Table | Key columns | Constraints and notes |
+|---|---|---|
+| `projects` | `id`, `organization_id`, `name`, `slug`, `description`, `created_by`, `created_at`, `updated_at`, `deleted_at` | `UNIQUE (organization_id, slug) WHERE deleted_at IS NULL`; `UNIQUE (organization_id, id)` |
+| `source_uploads` | `id`, `organization_id`, `project_id`, `uploaded_by`, `original_filename` (sanitized, ≤ 255), `size_bytes`, `sha256`, `storage_key`, `entry_count`, `status` (`accepted`, `rejected`, `analyzed`, `expired`), `rejection_code`, `idempotency_key`, `archive_expires_at`, `created_at` | `UNIQUE (organization_id, idempotency_key)`; `storage_key` built from IDs only |
+| `jobs` | `id`, `organization_id`, `project_id`, `kind`, `status`, `priority`, `payload` (IDs only), `idempotency_key`, `attempts`, `max_attempts`, `run_after`, `locked_by`, `lease_expires_at`, `heartbeat_at`, `progress_stage`, `progress_percent`, `cancel_requested_at`, `error_code`, `error_message` (safe text), `created_by`, `created_at`, `started_at`, `finished_at` | `UNIQUE (organization_id, kind, idempotency_key)`; `progress_percent BETWEEN 0 AND 100`; partial index on `(priority DESC, run_after)` where `status = 'queued'` |
+
+### 4.4 Analysis snapshots
+
+Snapshots are immutable once `status = 'ready'`. All child rows are inserted in the transaction that
+marks the snapshot ready.
+
+| Table | Key columns | Constraints and notes |
+|---|---|---|
+| `analysis_snapshots` | `id`, `organization_id`, `project_id`, `upload_id`, `job_id`, `status` (`pending`, `ready`, `partial`, `failed`), `analyzer_version`, `schema_version`, `adapter_versions` (jsonb: adapters and grammar versions), `stats` (jsonb: counts, languages, line totals), `result_digest`, `created_at`, `finished_at` | `UNIQUE (organization_id, id)` |
+| `snapshot_directories` | `id`, `organization_id`, `snapshot_id`, `path`, `parent_id`, `depth`, `file_count`, `loc_code`, `symbol_count` | `UNIQUE (snapshot_id, path)`; root directory has `path = ''` |
+| `snapshot_files` | `id`, `organization_id`, `snapshot_id`, `directory_id`, `path`, `name`, `extension`, `language`, `size_bytes`, `content_sha256`, `analysis_status` (`analyzed`, `parse_error`, `skipped_size`, `skipped_binary`, `skipped_ignored`, `skipped_unsupported`, `skipped_not_regular`, `decode_error`), `module_name` (dotted Python name or path-based ES module name), `loc_code`, `loc_comment`, `loc_blank`, `symbol_count`, `complexity_max`, `complexity_total`, `fan_in`, `fan_out` | `UNIQUE (snapshot_id, path)`; path is the validated logical path, never a filesystem path |
+| `symbols` | `id`, `organization_id`, `snapshot_id`, `file_id`, `parent_symbol_id`, `symbol_key` (deterministic), `kind` (`class`, `function`, `method`, `variable`, `constant`, `interface`, `type_alias`, `enum`, `namespace`), `name`, `qualified_name`, `signature` (≤ 512), `doc_excerpt` (≤ 500), `is_exported`, `start_line`, `start_col`, `end_line`, `end_col`, `complexity`, `complexity_is_approximate` | `UNIQUE (snapshot_id, symbol_key)`; `start_line <= end_line` |
+| `dependency_edges` | `id`, `organization_id`, `snapshot_id`, `source_file_id`, `target_file_id` (nullable), `target_external` (nullable package or module name), `kind` (`import`, `from_import`, `reexport`, `require`, `dynamic_import`, `type_only_import`, `side_effect_import`), `specifier` (≤ 512), `imported_names` (bounded jsonb list), `resolution` (`resolved`, `stdlib`, `external`, `unresolved`, `dynamic`), `resolution_note`, `line`, `col` | `CHECK` that `resolved` rows have `target_file_id` and others don't |
+| `symbol_references` | `id`, `organization_id`, `snapshot_id`, `from_symbol_id`, `to_symbol_id` (nullable), `to_name`, `kind` (`call`, `base_class`, `decorator`), `confidence` (`exact`, `name_match`), `line` | Partial by design (Should, M5); every row carries its confidence |
+| `diagnostics` | `id`, `organization_id`, `snapshot_id`, `file_id` (nullable), `severity`, `code`, `message` (≤ 500, no source text), `line`, `col` | Capped per snapshot; overflow recorded in `stats` |
+| `blobs` | `organization_id`, `sha256`, `size_bytes`, `storage_key`, `created_at` | `PRIMARY KEY (organization_id, sha256)`: deduplication happens within a workspace only, so one workspace can't learn whether another holds a file |
+
+### 4.5 Documents and AI
+
+| Table | Key columns | Constraints and notes |
+|---|---|---|
+| `documents` | `id`, `organization_id`, `project_id`, `snapshot_id`, `kind` (`deterministic`, `ai_assisted`), `title`, `content_markdown` (size-capped), `generator_version`, `prompt_version`, `model`, `evidence` (jsonb list of cited evidence IDs), `created_by`, `created_at` | AI-assisted rows require `model` and `prompt_version` |
+| `ai_settings` | `organization_id` (PK), `enabled`, `enabled_by`, `enabled_at`, `disclosure_version`, `model`, `monthly_token_budget` | Changed only by owners; each change writes an audit event |
+| `ai_requests` | `id`, `organization_id`, `user_id`, `snapshot_id`, `purpose`, `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `status`, `latency_ms`, `created_at` | No prompt or response content; 90-day retention |
+
+### 4.6 Audit and activity
+
+| Table | Key columns | Constraints and notes |
+|---|---|---|
+| `audit_events` | `id`, `organization_id`, `actor_user_id` (nullable for system actions), `action` (for example `project.created`, `upload.rejected`, `member.role_changed`, `ai.enabled`), `target_type`, `target_id`, `project_id` (nullable, for the activity feed), `metadata` (bounded jsonb, no secrets, no source text), `request_id`, `created_at` | Append-only: application roles have `INSERT` and `SELECT` only; retention purge runs through a separate maintenance path |
+
+### 4.7 Later milestones
+
+| Milestone | Tables |
+|---|---|
+| M9 GitHub | `github_installations`, `repository_connections`, `webhook_deliveries` (`UNIQUE (delivery_id)` for replay protection); no long-lived user tokens stored (installation tokens are short-lived) — verified against GitHub documentation in M9 |
+| M10 Teams and billing | `invitations` (token hash, role, expiry), `usage_counters` (per workspace and month), `billing_events` (mock provider, idempotent by event ID) |
+
+## 5. Integrity rules
+
+- Composite foreign keys as in §3.3 on every parent–child pair inside a workspace.
+- `ON DELETE CASCADE` from snapshots to their child rows, so purges are one statement per snapshot.
+- Snapshot immutability: application code never updates child rows of a `ready` snapshot; a test
+  checks that the snapshot repositories expose no update operations for them.
+- Check constraints for enumerations, text lengths, line ranges and percentages.
+- At least one owner per workspace: service-level check plus a deferred constraint trigger.
+
+## 6. Indexes and query patterns
+
+| Query | Index |
+|---|---|
+| Find session by cookie | `user_sessions (token_hash)` unique |
+| List a user's workspaces | `memberships (user_id)` |
+| List projects | `projects (organization_id, created_at DESC) WHERE deleted_at IS NULL` |
+| Claim a job | partial `jobs (priority DESC, run_after) WHERE status = 'queued'` |
+| Running jobs per workspace (fairness) | partial `jobs (organization_id) WHERE status = 'running'` |
+| Reap expired leases | partial `jobs (lease_expires_at) WHERE status = 'running'` |
+| Snapshot history | `analysis_snapshots (organization_id, project_id, created_at DESC)` |
+| Tree listing | `snapshot_directories (snapshot_id, parent_id)`, `snapshot_files (snapshot_id, directory_id, name)` |
+| File by path | `snapshot_files (snapshot_id, path)` unique |
+| Symbol search (fuzzy) | GIN trigram on `symbols (name)` and `symbols (qualified_name)` with `snapshot_id` filter; requires the `pg_trgm` extension |
+| Path search | GIN trigram on `snapshot_files (path)` |
+| Symbols of a file | `symbols (snapshot_id, file_id, start_line)` |
+| Outgoing and incoming edges | `dependency_edges (snapshot_id, source_file_id)`, `dependency_edges (snapshot_id, target_file_id)` |
+| External packages | `dependency_edges (snapshot_id, target_external)` |
+| Activity feed | `audit_events (organization_id, project_id, created_at DESC)` |
+
+Cursor pagination always sorts by a unique key (for example `(name, id)`), so pages are stable.
+Search inputs are passed as bound parameters with `%` and `_` escaped before `LIKE`/`ILIKE` use.
+
+## 7. Volume estimates and bulk loading
+
+These are estimates to be replaced by measurements in Milestone 12.
+
+| Reference repository | Files | Symbols | Edges | Rows per snapshot |
+|---|---|---|---|---|
+| Small (demo) | 100 | 2,000 | 800 | ≈ 3,000 |
+| Medium (reference) | 2,000 | 50,000 | 20,000 | ≈ 75,000 |
+| Limit (§9 of the PRD) | 20,000 | 500,000 | 1,000,000 | ≈ 1.5 million |
+
+- Results are loaded with `COPY` in one transaction; foreign keys are satisfied by inserting in
+  dependency order (directories, files, symbols, edges, references, diagnostics).
+- Trigram indexes are the largest per-row cost; their size is measured in Milestone 12.
+- Future options if volumes grow: hash partitioning by `snapshot_id`; reusing per-file analysis
+  across snapshots keyed by content hash and analyzer version.
+
+## 8. Retention and deletion
+
+| Data | Retention (default) | Mechanism |
+|---|---|---|
+| Raw archives in object storage | Deleted 7 days after the analysis finishes; archives rejected by the API are never stored | `prune_retention` job |
+| File content blobs | While any snapshot in the workspace references them | Garbage collection after snapshot deletion |
+| Snapshots | Latest 10 per project | `prune_retention` job |
+| Deleted projects and workspaces | Hidden immediately; rows and blobs purged within 24 hours | `purge_project`, `purge_workspace` jobs |
+| Sessions | Rows deleted 30 days after expiry or revocation | `prune_retention` |
+| Reset and verification tokens | Deleted 7 days after expiry or use | `prune_retention` |
+| Rate-limit buckets | Deleted after their window | `prune_retention` |
+| Security events | 90 days | `prune_retention` |
+| Audit events | 365 days | Maintenance purge |
+| AI usage records | 90 days | `prune_retention` |
+| Email outbox | 30 days after sent or failed | `prune_retention` |
+| Backups | Per backup policy (Milestone 13) | Deleted data remains in backups until they expire; documented for users |
+
+## 9. Migrations
+
+- Alembic with a linear history; every migration is reviewed as SQL before it is applied.
+- Migrations run as `codeatlas_owner`; the application roles can't run DDL.
+- A helper creates the RLS policy, the `organization_id` index and the composite foreign key for
+  each new tenant-owned table, so new tables can't skip them; the schema test in §3.4 backs this up.
+- Production changes follow expand-and-contract so the previous release keeps working during a
+  deployment; rollback strategy is documented in Milestone 13.
+
+## 10. Data classification
+
+| Class | Examples | Handling |
+|---|---|---|
+| Secret | Password hashes, token hashes, session and CSRF keys, SMTP credentials, AI provider key | Never in API responses or logs; keys only in environment or secret store |
+| Customer confidential | Archives, file contents, symbol names, docstrings, analysis results, AI outputs | Workspace-scoped with RLS; retention limits; provider-side encryption at rest in production |
+| Personal data | Email addresses, display names, IP addresses and user agents in security events | Minimal collection, retention limits, shown only to the user concerned |
+| Internal | Job metadata, metrics, request IDs | Identifiers only |

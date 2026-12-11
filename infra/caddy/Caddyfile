@@ -1,0 +1,36 @@
+# Edge proxy (ADR-0005): one origin for the browser.
+#   /api/*  -> FastAPI (the "api" Compose service)
+#   /*      -> Next.js dev server running on the host
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	# Uploads arrive in Milestone 4 with a 50 MiB limit; leave headroom for multipart framing.
+	request_body {
+		max_size 52MiB
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			# Always set by the edge, so clients can't choose the ID that appears in logs.
+			header_up X-Request-ID {http.request.uuid}
+		}
+	}
+
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:host.docker.internal:3000}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

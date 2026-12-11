@@ -1,0 +1,21 @@
+{
+  "name": "codeatlas-cloud-studio",
+  "private": true,
+  "description": "CodeAtlas Cloud Studio monorepo. The web app lives in apps/web; the Python backend and analysis library are a uv workspace (see pyproject.toml).",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "infra:up": "docker compose --env-file .env -f infra/compose/compose.yaml up -d --build --wait",
+    "infra:down": "docker compose --env-file .env -f infra/compose/compose.yaml down",
+    "infra:logs": "docker compose --env-file .env -f infra/compose/compose.yaml logs -f --tail=100",
+    "dev:web": "pnpm --filter @codeatlas/web dev",
+    "lint:py": "uv run ruff format --check . && uv run ruff check . && uv run python -m mypy",
+    "test:py": "docker compose --env-file .env -f infra/compose/compose.yaml run --rm --no-deps backend-tools sh -c \"lint-imports && python -m pytest\"",
+    "openapi": "docker compose --env-file .env -f infra/compose/compose.yaml run --rm --no-deps backend-tools python -m codeatlas.api.openapi_export apps/web/openapi.json && pnpm --filter @codeatlas/web generate:api",
+    "check:web": "pnpm --filter @codeatlas/web check",
+    "check": "pnpm lint:py && pnpm test:py && pnpm check:web",
+    "test:e2e": "pnpm --filter @codeatlas/web test:e2e"
+  }
+}

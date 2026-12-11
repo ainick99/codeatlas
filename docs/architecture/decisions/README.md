@@ -1,0 +1,23 @@
+# Architecture decision records
+
+Format and rules: [ADR-0001](0001-record-architecture-decisions.md). All records below were proposed
+in Milestone 1 and **accepted by the owner on 2026-12-11**.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions with verification evidence | Accepted |
+| [0002](0002-modular-monolith-monorepo.md) | Modular monolith in a polyglot monorepo; one backend codebase for API and worker | Accepted — deviates from the plan's suggested tree |
+| [0003](0003-runtime-and-toolchain-versions.md) | Python 3.14, Node.js 26 LTS (24 supported locally), TypeScript 5.9.3 | Accepted |
+| [0004](0004-web-frontend-stack.md) | Next.js 16 App Router, Tailwind CSS 4, shadcn/ui, TanStack Query, generated OpenAPI client | Accepted |
+| [0005](0005-same-origin-edge-proxy.md) | Caddy routes `/api/*` and `/*` on one origin in development and production | Accepted |
+| [0006](0006-backend-api-sync-data-access.md) | FastAPI with synchronous SQLAlchemy 2.1 and psycopg 3 | Accepted |
+| [0007](0007-postgresql-backbone.md) | PostgreSQL 18 for data, jobs, rate limits and search; no Redis in the MVP | Accepted — deviates from the plan's preferred default |
+| [0008](0008-tenant-isolation-rls.md) | Layered tenant isolation with forced row-level security | Accepted |
+| [0009](0009-authentication-sessions-csrf.md) | Server-side sessions, Argon2id, NIST password policy, synchronizer CSRF tokens | Accepted |
+| [0010](0010-sandboxed-untrusted-input.md) | Untrusted archives processed in a secret-free child process, never extracted by name | Accepted |
+| [0011](0011-static-analysis-engine.md) | Python `ast` and tree-sitter adapters with a language-neutral, versioned model | Accepted |
+| [0012](0012-object-storage.md) | `BlobStore` with local filesystem and S3 implementations; no MinIO | Accepted |
+| [0013](0013-graph-visualization.md) | Cytoscape.js plus an accessible list view | Accepted |
+| [0014](0014-optional-ai-layer.md) | Optional AI behind a provider interface, off by default, citations validated | Accepted |
+| [0015](0015-quality-gates-ci.md) | Quality gates and CI design | Accepted |
+| [0016](0016-backend-in-containers-for-development.md) | Python backend runs in Linux containers during development (Smart App Control blocks its native extensions on the dev machine) | Proposed — Milestone 2, supersedes the development topology in ADR-0005 |

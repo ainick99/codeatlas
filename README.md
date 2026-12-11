@@ -1,0 +1,107 @@
+# CodeAtlas Cloud Studio
+
+Turn an unfamiliar repository into an explorable, searchable map, built from static evidence and
+never by running the code.
+
+> **Status: Milestone 2 of 15 — repository foundation.** There are no product features yet.
+> Sign-in, workspaces, ZIP ingestion, analysis, the dependency graph and the product UI arrive in
+> later milestones. Progress, decisions and verification evidence are tracked in
+> [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md).
+
+## What the product will do
+
+A developer uploads a repository as a ZIP archive. CodeAtlas parses it in a sandbox (Python,
+JavaScript and TypeScript first) and produces a file tree, a searchable symbol index, an
+import/dependency graph, metrics and complexity hotspots, and generated documentation, shared
+within a team workspace. Every structural fact links back to a file and line. An optional AI layer
+can explain the evidence, must cite it, and stays off unless a workspace owner enables it.
+Details: [product requirements](docs/product/PRD.md).
+
+## What exists today
+
+| Area | Implemented in Milestone 2 |
+|---|---|
+| Web app | Next.js 16 app with a foundation page that checks API connectivity through the same origin |
+| API | FastAPI with `/api/healthz` and `/api/readyz` (checks PostgreSQL), request IDs, problem+json errors, security headers, structured logs |
+| Worker | Process lifecycle only (waits for the database, idles, stops cleanly); job processing arrives in Milestone 4 |
+| Analysis library | Package skeleton; the analysis engine arrives in Milestone 5 |
+| Local stack | Docker Compose with PostgreSQL 18, Mailpit, Caddy edge proxy, API and worker |
+| Quality gates | Ruff, mypy (strict), pytest, import-linter, Prettier, ESLint, TypeScript, Vitest, Playwright, secret scanning, dependency audits |
+| API contract | TypeScript types generated from the API's OpenAPI document, with a drift check in CI |
+| CI | GitHub Actions workflow, validated with actionlint; **not yet run**, because the repository hasn't been pushed |
+
+Screenshots will be captured from the running product in Milestone 14.
+
+## Architecture
+
+A modular monolith in a polyglot monorepo: a Next.js web app; one Python backend codebase that
+runs as an API process and a worker process; a separate static-analysis library; PostgreSQL as the
+only stateful service besides object storage; Caddy in front so the browser sees one origin.
+
+- [System design](docs/architecture/SYSTEM_DESIGN.md) · [Data model](docs/architecture/DATA_MODEL.md) · [Threat model](docs/architecture/THREAT_MODEL.md)
+- [Architecture decision records](docs/architecture/decisions/README.md)
+
+```text
+apps/web          Next.js app (TypeScript)
+apps/backend      Python package "codeatlas": FastAPI API and background worker
+analysis          Python package "codeatlas_analysis": static analysis library
+infra/            Docker Compose, Dockerfiles, Caddyfile
+docs/             product, architecture, decisions, API, operations
+.github/          CI workflow
+```
+
+## Quick start
+
+Prerequisites: Git, Docker with Compose v2, Node.js 24 or newer (26 LTS recommended), pnpm 12,
+and uv 0.13. Exact steps, Windows notes and troubleshooting are in
+[`docs/operations/LOCAL_DEVELOPMENT.md`](docs/operations/LOCAL_DEVELOPMENT.md).
+
+```powershell
+Copy-Item .env.example .env
+pnpm install
+uv sync
+pnpm infra:up
+pnpm dev:web
+```
+
+Then open <http://localhost:8090>. The page should report "API reachable".
+
+## Common commands
+
+| Command | What it does |
+|---|---|
+| `pnpm infra:up` / `pnpm infra:down` / `pnpm infra:logs` | Start (building the backend image if needed), stop, or follow the Compose stack |
+| `pnpm dev:web` | Next.js dev server on 127.0.0.1:3000 (reach it through the edge proxy on :8090) |
+| `pnpm lint:py` | Ruff format check, Ruff lint, mypy (strict) — run natively |
+| `pnpm test:py` | import-linter contracts and pytest, in the backend container against PostgreSQL |
+| `pnpm check:web` | Prettier, ESLint, TypeScript, Vitest and a production build |
+| `pnpm check` | All of the above |
+| `pnpm openapi` | Regenerate `apps/web/openapi.json` and the TypeScript API types |
+| `pnpm test:e2e` | Playwright smoke tests against the running stack (`E2E_BROWSER_CHANNEL=msedge` uses an installed Edge) |
+
+## Configuration
+
+All settings are environment variables; [`.env.example`](.env.example) lists them with
+development placeholders. Copy it to `.env`, which Git ignores. Never commit real secrets.
+
+## Known limitations
+
+- Foundation only; see the status note above.
+- CI has not run yet; the same checks were run locally (see the build status for results).
+- On Windows machines with Smart App Control enabled, the Python backend must run in containers
+  ([ADR-0016](docs/architecture/decisions/0016-backend-in-containers-for-development.md)).
+- Next.js collects anonymous telemetry by default; set `NEXT_TELEMETRY_DISABLED=1` to opt out (CI
+  does).
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for reporting and [the threat model](docs/architecture/THREAT_MODEL.md)
+for the design. Uploaded code is never executed.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Not chosen yet. Until a license is added, no rights are granted to use, copy or modify this code.

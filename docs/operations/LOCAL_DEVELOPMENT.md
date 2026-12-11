@@ -1,0 +1,133 @@
+# Local development
+
+These steps were run on Windows 11 (PowerShell 5.1 and Git Bash) on 2026-12-11. They should also
+work on macOS and Linux with the `bash` variants, but that hasn't been verified yet; CI (Linux)
+will be the first check once the repository is pushed.
+
+## 1. Prerequisites
+
+| Tool | Version used | Notes |
+|---|---|---|
+| Git | 2.53 | The repository enforces LF line endings through `.gitattributes` |
+| Docker Desktop (or Docker Engine) | 29.10 with Compose v5.8 | Runs PostgreSQL, Mailpit, Caddy, the API, the worker and the Python tests |
+| Node.js | 24.14 (24+ supported; 26 LTS used in CI) | Updating to the latest LTS is recommended for security fixes |
+| pnpm | 12.25 | The version is pinned in `package.json` (`packageManager`) |
+| uv | 0.13.12 | Installs the native Python tools (Ruff, mypy) |
+| Python | 3.14 | Found or installed by uv; containers use 3.14.11 |
+
+## 2. First-time setup
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+pnpm install
+uv sync
+pnpm infra:up
+```
+
+bash:
+
+```bash
+cp .env.example .env
+pnpm install
+uv sync
+pnpm infra:up
+```
+
+`pnpm infra:up` builds the backend image (`codeatlas-backend:dev`) the first time, then starts
+PostgreSQL, Mailpit, the API, the worker and Caddy, and waits until they're healthy. Check them
+with:
+
+```powershell
+docker compose --env-file .env -f infra/compose/compose.yaml ps
+```
+
+Then start the web app and open <http://localhost:8090>:
+
+```powershell
+pnpm dev:web
+```
+
+The foundation page shows "API reachable (version 0.1.0)" when the browser can reach the API
+through Caddy.
+
+## 3. What runs where
+
+| Process | Runs | Why |
+|---|---|---|
+| Next.js dev server | Natively, on 127.0.0.1:3000 | Fast reloads; Caddy reaches it through `host.docker.internal` |
+| API (uvicorn) and worker | Containers, source bind-mounted at `/workspace` | Matches production and CI; required on machines with Smart App Control ([ADR-0016](../architecture/decisions/0016-backend-in-containers-for-development.md)) |
+| Python tests, import-linter, OpenAPI export, pip-audit | `backend-tools` container | Same reason |
+| Ruff and mypy | Natively, through uv | Fast; not affected by Smart App Control |
+| PostgreSQL 18, Mailpit, Caddy | Containers | Infrastructure |
+
+The API reloads when Python files change (polling across the bind mount, so allow a second or
+two). Rebuild the image after changing Python dependencies: `pnpm infra:up` does it automatically.
+
+## 4. Ports
+
+All host ports bind to 127.0.0.1 and can be changed in `.env`.
+
+| Port | Service | Variable |
+|---|---|---|
+| 8090 | Edge proxy (open this in the browser) | `CODEATLAS_EDGE_PORT` |
+| 8100 | API, direct (debugging only) | `CODEATLAS_API_DEBUG_PORT` |
+| 5433 | PostgreSQL | `CODEATLAS_POSTGRES_PORT` |
+| 8025 | Mailpit web UI | `CODEATLAS_MAILPIT_UI_PORT` |
+| 1025 | Mailpit SMTP | `CODEATLAS_MAILPIT_SMTP_PORT` |
+| 3000 | Next.js dev server (host) | `CODEATLAS_WEB_UPSTREAM` tells Caddy where it is |
+
+## 5. Checks
+
+| Command | Runs |
+|---|---|
+| `pnpm lint:py` | `ruff format --check`, `ruff check`, `mypy` (strict) |
+| `pnpm test:py` | `lint-imports` and `pytest` in the backend container, against the Compose PostgreSQL |
+| `pnpm check:web` | `prettier --check`, `eslint --max-warnings=0`, `tsc --noEmit`, `vitest run`, `next build` |
+| `pnpm check` | All three |
+| `pnpm openapi` | Regenerates `apps/web/openapi.json` and `apps/web/src/lib/api/schema.d.ts`; commit both |
+| `pnpm test:e2e` | Playwright against <http://localhost:8090>; needs the stack and `pnpm dev:web` running |
+
+Tests marked `db` need PostgreSQL; outside the container they're skipped unless
+`CODEATLAS_TEST_DATABASE_URL` is set.
+
+### End-to-end tests and browsers
+
+CI uses Playwright's bundled Chromium. Locally, either use an installed browser:
+
+```powershell
+$env:E2E_BROWSER_CHANNEL = "msedge"; pnpm test:e2e
+```
+
+or download Playwright's Chromium (about 150–300 MB, stored under your user profile):
+
+```powershell
+pnpm --filter @codeatlas/web exec playwright install chromium
+```
+
+## 6. Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `An Application Control policy has blocked this file` | Windows Smart App Control blocks unsigned executables and DLLs, including uv's console-script launchers and some compiled Python extensions. Use the documented commands (Python tools run as `python -m …` or in containers). |
+| `Bind for 127.0.0.1:… failed: port is already allocated` | Another program uses that port. Change the port variable in `.env` and run `pnpm infra:up` again. |
+| The page says "API unreachable" | Check `docker compose … ps` (the API must be healthy) and that you opened port 8090 (the edge), not 3000. |
+| `Cannot connect to the Docker daemon` | Start Docker Desktop. |
+| `pnpm install` reports an unmet `eslint` peer | Expected: `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react` declare peers only up to ESLint 9, while Next.js documents ESLint 10 support for `eslint-config-next` 16.4+. Linting runs cleanly. |
+| pnpm refuses a just-published version | pnpm 12 waits one day (`minimumReleaseAge`) before installing new releases; this is deliberate. |
+| `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS` | A new dependency wants to run an install script. Review it, then allow it explicitly under `allowBuilds` in `pnpm-workspace.yaml`. |
+
+### Reset the local database
+
+This deletes all local data in the Compose PostgreSQL volume:
+
+```powershell
+docker compose --env-file .env -f infra/compose/compose.yaml down --volumes
+```
+
+## 7. Privacy notes
+
+- Next.js sends anonymous telemetry unless `NEXT_TELEMETRY_DISABLED=1` is set; CI sets it.
+- `pnpm audit` and `pip-audit` send the list of dependency names and versions to their advisory
+  services; no source code is sent.

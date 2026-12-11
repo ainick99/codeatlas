@@ -1,0 +1,18 @@
+# Secret scanning (gitleaks). Extends the default rules; the allowlist only skips generated and
+# third-party directories that Git never tracks, so directory scans of a working tree stay fast.
+title = "CodeAtlas Cloud Studio"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Dependency, build and cache directories (never committed)"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.venv/''',
+  '''(^|/)\.next/''',
+  '''(^|/)\.mypy_cache/''',
+  '''(^|/)\.ruff_cache/''',
+  '''(^|/)\.pytest_cache/''',
+  '''(^|/)\.git/''',
+]

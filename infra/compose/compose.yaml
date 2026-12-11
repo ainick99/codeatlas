@@ -1,0 +1,104 @@
+# Local development stack. Run from the repository root:
+#   docker compose --env-file .env -f infra/compose/compose.yaml up -d --build --wait
+# (or `pnpm infra:up`). Host ports bind to 127.0.0.1 only and can be changed in .env.
+name: codeatlas
+
+x-backend: &backend
+  build:
+    context: ../..
+    dockerfile: infra/docker/backend.Dockerfile
+  image: codeatlas-backend:dev
+  env_file:
+    - path: ../../.env
+      required: true
+  volumes:
+    - ../..:/workspace
+  depends_on:
+    postgres:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    ports:
+      - "127.0.0.1:${CODEATLAS_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/<major>/docker.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    # Catches all development email (password resets from Milestone 3). UI on port 8025.
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:${CODEATLAS_MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${CODEATLAS_MAILPIT_SMTP_PORT:-1025}:1025"
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    command: ["python", "-m", "codeatlas.api"]
+    environment:
+      CODEATLAS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_API_HOST: 0.0.0.0
+      CODEATLAS_API_PORT: "8000"
+    ports:
+      - "127.0.0.1:${CODEATLAS_API_DEBUG_PORT:-8100}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/healthz', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "codeatlas.worker"]
+    environment:
+      CODEATLAS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    healthcheck:
+      test: ["CMD", "python", "-m", "codeatlas.worker", "--check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # One-off Python tooling: `docker compose ... run --rm backend-tools <command>`.
+  backend-tools:
+    <<: *backend
+    profiles: ["tools"]
+    restart: "no"
+    environment:
+      CODEATLAS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    command: ["python", "-m", "pytest"]
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - "127.0.0.1:${CODEATLAS_EDGE_PORT:-8090}:8080"
+    environment:
+      WEB_UPSTREAM: ${CODEATLAS_WEB_UPSTREAM:-host.docker.internal:3000}
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
