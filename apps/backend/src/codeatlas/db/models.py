@@ -8,21 +8,31 @@ from codeatlas.identity.models import (
     PasswordResetToken,
     RateLimitBucket,
     SecurityEvent,
+    SignInFailure,
     User,
     UserSession,
 )
+from codeatlas.ingestion.models import SourceUpload
+from codeatlas.jobs.models import Job
+from codeatlas.projects.models import Project
+from codeatlas.snapshots.models import AnalysisSnapshot
 from codeatlas.tenancy.models import Membership, Organization
 
 __all__ = [
+    "AnalysisSnapshot",
     "AuditEvent",
     "Base",
     "EmailOutbox",
     "EmailVerificationToken",
+    "Job",
     "Membership",
     "Organization",
     "PasswordResetToken",
+    "Project",
     "RateLimitBucket",
     "SecurityEvent",
+    "SignInFailure",
+    "SourceUpload",
     "User",
     "UserSession",
 ]

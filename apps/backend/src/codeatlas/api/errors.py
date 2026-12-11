@@ -18,12 +18,17 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from codeatlas.core.errors import (
     ConflictError,
     DomainError,
+    IdempotencyKeyReusedError,
     InvalidCredentialsError,
     InvalidTokenError,
     NotFoundError,
     PermissionDeniedError,
     RateLimitedError,
     SignInLockedError,
+    StorageUnavailableError,
+    UnsupportedMediaTypeError,
+    UploadRejectedError,
+    UploadTooLargeError,
     ValidationFailedError,
 )
 from codeatlas.core.request_context import request_id_var
@@ -134,6 +139,11 @@ _DOMAIN_STATUS: tuple[tuple[type[DomainError], int], ...] = (
     (InvalidTokenError, 400),
     (RateLimitedError, 429),
     (SignInLockedError, 429),  # no Retry-After: waiting doesn't help
+    (UploadTooLargeError, 413),
+    (UnsupportedMediaTypeError, 415),
+    (UploadRejectedError, 422),
+    (IdempotencyKeyReusedError, 422),
+    (StorageUnavailableError, 503),
 )
 
 

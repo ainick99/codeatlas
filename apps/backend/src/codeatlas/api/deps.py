@@ -21,6 +21,7 @@ from codeatlas.identity.events import RequestMeta
 from codeatlas.identity.service import IdentityDeps
 from codeatlas.identity.sessions import Authenticated, authenticate, touch_session
 from codeatlas.identity.tokens import csrf_token_matches
+from codeatlas.storage.blobs import BlobStore
 from codeatlas.tenancy.service import WorkspaceAccess, open_workspace
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -39,6 +40,13 @@ def get_identity(request: Request) -> IdentityDeps:
 
 
 Identity = Annotated[IdentityDeps, Depends(get_identity)]
+
+
+def get_blobs(request: Request) -> BlobStore:
+    return cast(BlobStore, request.app.state.blobs)
+
+
+Blobs = Annotated[BlobStore, Depends(get_blobs)]
 
 
 def get_db(request: Request) -> Iterator[Session]:

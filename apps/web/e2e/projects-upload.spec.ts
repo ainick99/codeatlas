@@ -1,0 +1,68 @@
+import { expect, test } from "@playwright/test";
+
+import { callApi, signUp, uniqueEmail, uploadArchive } from "./support/api";
+import { storedZip } from "./support/zip";
+
+// Projects and ZIP ingestion through the edge proxy, analyzed by the real worker and its sandbox
+// (PRD FR-PROJ-1, FR-ING-1, FR-ING-2, FR-JOB-1).
+
+interface Workspace {
+  id: string;
+}
+
+async function newProject(page: Parameters<typeof signUp>[0], label: string) {
+  await page.goto("/");
+  const csrfToken = await signUp(page, uniqueEmail(label), `E2E ${label}`);
+  const workspaces = await callApi<Workspace[]>(page, "GET", "/api/v1/orgs");
+  const workspace = workspaces.body[0]?.id ?? "";
+  const project = await callApi(page, "POST", `/api/v1/orgs/${workspace}/projects`, {
+    body: { name: `E2E ${label}` },
+    csrfToken,
+  });
+  expect(project.status).toBe(201);
+  return { csrfToken, workspace, project: String(project.body?.id) };
+}
+
+test("an uploaded repository is inventoried by the worker", async ({ page }) => {
+  const { csrfToken, workspace, project } = await newProject(page, "ingest");
+  const archive = storedZip({
+    "repo/README.md": "# Demo\n",
+    "repo/src/app.py": "print('hello')\n",
+  });
+
+  const accepted = await uploadArchive(
+    page,
+    `/api/v1/orgs/${workspace}/projects/${project}/uploads?filename=repo.zip`,
+    archive,
+    csrfToken,
+  );
+  expect(accepted.status).toBe(202);
+  const job = accepted.body?.job as { id: string };
+
+  await expect
+    .poll(
+      async () => {
+        const status = await callApi(page, "GET", `/api/v1/orgs/${workspace}/jobs/${job.id}`);
+        return status.body?.status;
+      },
+      { message: "the analysis job never succeeded", timeout: 60_000 },
+    )
+    .toBe("succeeded");
+  const detail = await callApi(page, "GET", `/api/v1/orgs/${workspace}/projects/${project}`);
+  expect(detail.body).toMatchObject({
+    latest_snapshot: { status: "ready", stats: { files: 2, directories: 2, bytes: 22 } },
+  });
+});
+
+test("an archive whose path escapes its root is refused with a code", async ({ page }) => {
+  const { csrfToken, workspace, project } = await newProject(page, "hostile");
+
+  const refused = await uploadArchive(
+    page,
+    `/api/v1/orgs/${workspace}/projects/${project}/uploads`,
+    storedZip({ "../outside.py": "print('no')\n" }),
+    csrfToken,
+  );
+
+  expect(refused).toMatchObject({ status: 422, body: { code: "archive_unsafe_path" } });
+});

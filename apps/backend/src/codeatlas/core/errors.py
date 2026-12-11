@@ -92,3 +92,51 @@ class RateLimitedError(DomainError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__()
         self.retry_after_seconds = retry_after_seconds
+
+
+# ---------------------------------------------------------------- projects, uploads and jobs
+
+
+class ProjectExistsError(ConflictError):
+    code = "project_exists"
+    default_message = "A project with this name already exists in the workspace."
+
+
+class UploadTooLargeError(DomainError):
+    code = "upload_too_large"
+    default_message = "The upload is larger than the limit."
+
+
+class UnsupportedMediaTypeError(DomainError):
+    code = "unsupported_media_type"
+    default_message = "Upload the archive as application/zip."
+
+
+class UploadRejectedError(DomainError):
+    """The archive breaks an upload rule (PRD §9); ``code`` names the rule."""
+
+    code = "upload_rejected"
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class IdempotencyKeyReusedError(DomainError):
+    code = "idempotency_key_reused"
+    default_message = "This Idempotency-Key was already used for a different upload."
+
+
+class StorageUnavailableError(DomainError):
+    code = "storage_unavailable"
+    default_message = "File storage is unavailable. Try again later."
+
+
+class JobNotCancellableError(ConflictError):
+    code = "job_not_cancellable"
+    default_message = "Only queued or running jobs can be cancelled."
+
+
+class JobNotRetryableError(ConflictError):
+    code = "job_not_retryable"
+    default_message = "This job can't be retried."

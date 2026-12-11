@@ -8,6 +8,7 @@ combinations are rejected at startup when running with ``CODEATLAS_ENV=productio
 from collections.abc import Mapping
 from enum import StrEnum
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
@@ -21,6 +22,7 @@ from pydantic_settings import (
 PLACEHOLDER_MARKER = "change-me"
 DATABASE_URL_SCHEME = "postgresql+psycopg://"
 MIN_SECRET_LENGTH = 32
+MIB = 1024 * 1024
 
 # OWASP Password Storage Cheat Sheet minimum for Argon2id (ADR-0009).
 OWASP_ARGON2_MEMORY_KIB = 19456
@@ -71,6 +73,12 @@ class Settings(BaseSettings):
     password_hash_memory_kib: int = Field(default=OWASP_ARGON2_MEMORY_KIB, ge=8, le=1_048_576)
     password_hash_parallelism: int = Field(default=1, ge=1, le=8)
 
+    # Breached-password check against the Pwned Passwords range API (ADR-0017). Off by default;
+    # only the first 5 hex characters of the password's SHA-1 leave the server.
+    password_breach_check: bool = False
+    password_breach_check_url: AnyHttpUrl = AnyHttpUrl("https://api.pwnedpasswords.com/range/")
+    password_breach_check_timeout_seconds: float = Field(default=2.0, gt=0, le=10)
+
     # Account recovery and email verification.
     password_reset_ttl_minutes: int = Field(default=30, ge=5, le=240)
     email_verification_ttl_hours: int = Field(default=24, ge=1, le=168)
@@ -85,6 +93,29 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     email_max_attempts: int = Field(default=5, ge=1, le=20)
 
+    # File storage (ADR-0012). Relative paths resolve against the working directory, which is the
+    # repository in development (/workspace in the containers), so archives, blobs and scratch
+    # files stay on the repository's drive: never in the system drive or Docker's disk image.
+    blob_store_root: Path = Path(".data/blobs")
+    work_root: Path = Path(".data/work")  # upload spooling and sandbox runs; swept for leftovers
+
+    # Uploads and archives (PRD §9).
+    upload_max_bytes: int = Field(default=50 * MIB, ge=1024, le=1024 * MIB)
+    archive_max_entries: int = Field(default=20_000, ge=1, le=1_000_000)
+    archive_max_directory_bytes: int = Field(default=16 * MIB, ge=1024)
+    archive_max_uncompressed_bytes: int = Field(default=512 * MIB, ge=1024)
+    archive_max_entry_bytes: int = Field(default=32 * MIB, ge=1024)
+    archive_max_ratio: int = Field(default=200, ge=2)
+    archive_retention_days: int = Field(default=7, ge=1, le=365)
+
+    # Background jobs (SYSTEM_DESIGN §7).
+    job_lease_seconds: int = Field(default=60, ge=10, le=3600)
+    job_heartbeat_seconds: int = Field(default=20, ge=1, le=600)
+    job_max_attempts: int = Field(default=3, ge=1, le=10)
+    jobs_per_workspace: int = Field(default=2, ge=1, le=100)
+    analysis_timeout_seconds: int = Field(default=900, ge=10, le=24 * 3600)
+    sandbox_memory_bytes: int = Field(default=1024 * MIB, ge=64 * MIB)
+
     # Rate limits (PRD FR-AUTH-7; ADR-0009). Windows: login 15 minutes, everything else 1 hour.
     rate_limit_login_per_account: int = Field(default=10, ge=1)
     rate_limit_login_per_ip: int = Field(default=50, ge=1)
@@ -92,6 +123,7 @@ class Settings(BaseSettings):
     rate_limit_recovery_per_account: int = Field(default=3, ge=1)
     rate_limit_recovery_per_ip: int = Field(default=20, ge=1)
     rate_limit_token_redemptions_per_ip: int = Field(default=20, ge=1)
+    rate_limit_uploads_per_user: int = Field(default=20, ge=1)  # PRD §9
 
     @field_validator("trusted_hosts", mode="before")
     @classmethod
@@ -117,6 +149,13 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
+    def _heartbeat_well_inside_the_lease(self) -> Settings:
+        if self.job_heartbeat_seconds * 2 > self.job_lease_seconds:
+            msg = "job_heartbeat_seconds must be at most half of job_lease_seconds"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
     def _reject_unsafe_production_settings(self) -> Settings:
         if self.env is not Environment.PRODUCTION:
             return self
@@ -137,6 +176,8 @@ class Settings(BaseSettings):
             problems.append("session_cookie_secure must be true")
         if not self.smtp_starttls:
             problems.append("smtp_starttls must be true")
+        if self.password_breach_check and self.password_breach_check_url.scheme != "https":
+            problems.append("password_breach_check_url must use https")
         if (
             self.password_hash_memory_kib < OWASP_ARGON2_MEMORY_KIB
             or self.password_hash_time_cost < OWASP_ARGON2_TIME_COST

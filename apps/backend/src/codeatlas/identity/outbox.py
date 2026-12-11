@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from codeatlas.core.clock import utcnow
 from codeatlas.core.config import Settings
 from codeatlas.email.sender import DELIVERY_ERRORS, EmailSender
 from codeatlas.identity.models import (
@@ -24,7 +25,6 @@ from codeatlas.identity.models import (
     PasswordResetToken,
     User,
 )
-from codeatlas.identity.sessions import utcnow
 from codeatlas.identity.tokens import new_token
 
 RETRY_BACKOFF_SECONDS = (30, 120, 480, 1800)

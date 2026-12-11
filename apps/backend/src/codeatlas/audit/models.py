@@ -31,7 +31,8 @@ class AuditEvent(Base):
     action: Mapped[str]
     target_type: Mapped[str | None]
     target_id: Mapped[uuid.UUID | None]
-    # Set to a projects foreign key once projects exist (Milestone 4).
+    # Like target_id, a historical reference without a foreign key: an append-only log must not
+    # be rewritten by cascades when a project is purged, and its events outlive the project.
     project_id: Mapped[uuid.UUID | None]
     details: Mapped[dict[str, Any]] = mapped_column("metadata", server_default=text("'{}'::jsonb"))
     request_id: Mapped[str | None]

@@ -3,6 +3,7 @@ application roles, so a missing filter in application code would still be caught
 
 import re
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 import psycopg
@@ -15,17 +16,75 @@ from codeatlas.db.bootstrap import libpq_url
 pytestmark = pytest.mark.db
 
 WORKSPACE_PREFIX = "/api/v1/orgs/{workspace_id}"
-TENANCY_TABLES = ("organizations", "memberships", "audit_events")
+TENANT_TABLES = (
+    "organizations",
+    "memberships",
+    "audit_events",
+    "projects",
+    "source_uploads",
+    "analysis_snapshots",
+    "jobs",
+)
 
-# One valid request body per workspace-scoped route, so the request would succeed for a member:
-# the only reason left for refusal is the membership check.
-REQUESTS: dict[tuple[str, str], dict[str, Any] | None] = {
-    ("GET", "/api/v1/orgs/{workspace_id}"): None,
-    ("PATCH", "/api/v1/orgs/{workspace_id}"): {"name": "Taken over"},
-    ("GET", "/api/v1/orgs/{workspace_id}/members"): None,
-    ("PATCH", "/api/v1/orgs/{workspace_id}/members/{user_id}"): {"role": "viewer"},
-    ("DELETE", "/api/v1/orgs/{workspace_id}/members/{user_id}"): None,
+ORG = "/api/v1/orgs/{workspace_id}"
+PROJECT = ORG + "/projects/{project_id}"
+JOB = ORG + "/jobs/{job_id}"
+ZIP_BODY = "sample zip"  # replaced by the sample archive at run time
+
+# One valid request per workspace-scoped route, aimed at real rows of workspace A, so it would
+# succeed for a member: the only reason left for refusal is the membership check.
+REQUESTS: dict[tuple[str, str], dict[str, Any]] = {
+    ("GET", ORG): {},
+    ("PATCH", ORG): {"json": {"name": "Taken over"}},
+    ("GET", ORG + "/members"): {},
+    ("PATCH", ORG + "/members/{user_id}"): {"json": {"role": "viewer"}},
+    ("DELETE", ORG + "/members/{user_id}"): {},
+    ("GET", ORG + "/projects"): {},
+    ("POST", ORG + "/projects"): {"json": {"name": "Intruder"}},
+    ("GET", PROJECT): {},
+    ("PATCH", PROJECT): {"json": {"name": "Renamed"}},
+    ("DELETE", PROJECT): {},
+    ("GET", PROJECT + "/uploads"): {},
+    ("POST", PROJECT + "/uploads"): {
+        "content": ZIP_BODY,
+        "headers": {"Content-Type": "application/zip"},
+    },
+    ("GET", PROJECT + "/activity"): {},
+    ("GET", JOB): {},
+    ("POST", JOB + "/cancel"): {},
+    ("POST", JOB + "/retry"): {},
+    ("GET", ORG + "/audit-events"): {},
 }
+
+
+@dataclass(frozen=True)
+class WorkspaceRows:
+    project_id: uuid.UUID
+    job_id: uuid.UUID
+
+
+@pytest.fixture
+def rows_a(tenants: Any, sample_zip: bytes) -> WorkspaceRows:
+    """A project with an uploaded archive and its analysis job in workspace A."""
+    project_id = tenants.alice.create_project(tenants.workspace_a, "Secret project")
+    accepted = tenants.alice.upload(tenants.workspace_a, project_id, sample_zip)
+    assert accepted.status_code == 202, accepted.text
+    return WorkspaceRows(project_id, uuid.UUID(accepted.json()["job"]["id"]))
+
+
+def request_for(
+    tenants: Any, rows: WorkspaceRows, sample_zip: bytes, method: str, path: str
+) -> tuple[str, dict[str, Any]]:
+    url = path.format(
+        workspace_id=tenants.workspace_a,
+        user_id=tenants.user(tenants.bob),
+        project_id=rows.project_id,
+        job_id=rows.job_id,
+    )
+    kwargs = dict(REQUESTS[(method, path)])
+    if kwargs.get("content") == ZIP_BODY:
+        kwargs["content"] = sample_zip
+    return url, kwargs
 
 
 def workspace_routes(app: FastAPI) -> set[tuple[str, str]]:
@@ -46,18 +105,22 @@ def test_every_workspace_route_is_covered_by_the_isolation_test(app: FastAPI) ->
 
 @pytest.mark.parametrize(("method", "path"), sorted(REQUESTS))
 def test_outsiders_get_404_for_every_workspace_route(
-    tenants: Any, admin_engine: Any, method: str, path: str
+    tenants: Any, rows_a: WorkspaceRows, sample_zip: bytes, method: str, path: str
 ) -> None:
-    url = path.format(workspace_id=tenants.workspace_a, user_id=tenants.user(tenants.bob))
+    url, kwargs = request_for(tenants, rows_a, sample_zip, method, path)
 
-    response = tenants.eve.request(method, url, json=REQUESTS[(method, path)])
+    response = tenants.eve.request(method, url, **kwargs)
 
     assert response.status_code == 404, response.text
     assert response.json()["code"] == "not_found"
     # Nothing changed for the members of workspace A.
-    assert (
-        tenants.bob.get(f"/api/v1/orgs/{tenants.workspace_a}").json()["name"] == "Alice's workspace"
-    )
+    workspace = tenants.bob.get(f"/api/v1/orgs/{tenants.workspace_a}").json()
+    project = tenants.bob.get(f"/api/v1/orgs/{tenants.workspace_a}/projects/{rows_a.project_id}")
+    job = tenants.bob.get(f"/api/v1/orgs/{tenants.workspace_a}/jobs/{rows_a.job_id}").json()
+    assert workspace["name"] == "Alice's workspace"
+    assert project.json()["name"] == "Secret project"
+    assert job["status"] == "queued"
+    assert not job["cancel_requested"]
 
 
 def test_unknown_and_foreign_workspaces_look_the_same(tenants: Any) -> None:
@@ -82,13 +145,14 @@ def test_members_of_another_workspace_cant_be_reached_by_swapping_ids(tenants: A
 
 
 def test_unauthenticated_requests_are_rejected_everywhere(
-    app: FastAPI, make_client: Any, tenants: Any
+    make_client: Any, tenants: Any, rows_a: WorkspaceRows, sample_zip: bytes
 ) -> None:
     anonymous = make_client()
-    for method, path in [*sorted(REQUESTS), ("GET", "/api/v1/orgs"), ("GET", "/api/v1/me")]:
-        url = path.format(workspace_id=tenants.workspace_a, user_id=tenants.user(tenants.bob))
-        response = anonymous.request(method, url, json=REQUESTS.get((method, path)))
-        assert response.status_code == 401, (method, path)
+    for method, path in sorted(REQUESTS):
+        url, kwargs = request_for(tenants, rows_a, sample_zip, method, path)
+        assert anonymous.request(method, url, **kwargs).status_code == 401, (method, path)
+    for path in ("/api/v1/orgs", "/api/v1/me"):
+        assert anonymous.get(path).status_code == 401, path
 
 
 # ---------------------------------------------------------------- PostgreSQL row-level security
@@ -109,18 +173,26 @@ def _set_context(
 
 def test_without_a_context_the_api_role_sees_no_tenant_rows(tenants: Any, database: Any) -> None:
     with _connect(database.app_url) as conn:
-        for table in TENANCY_TABLES:
+        for table in TENANT_TABLES:
             query = sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table))
             assert conn.execute(query).fetchone() == (0,), table
 
 
-def test_the_worker_role_cannot_read_tenancy_tables(database: Any) -> None:
-    """The worker only sends email in this milestone; job processing will grant it more."""
+def test_the_worker_role_cannot_read_workspaces_or_memberships(database: Any) -> None:
+    """The worker never needs to know who belongs where."""
     with _connect(database.worker_url) as conn:
-        for table in TENANCY_TABLES:
+        for table in ("organizations", "memberships"):
             query = sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table))
             with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
                 conn.execute(query)
+
+
+def test_without_a_job_context_the_worker_sees_no_tenant_rows(tenants: Any, database: Any) -> None:
+    """Outside a job's workspace context, only the queue itself is visible to the worker."""
+    with _connect(database.worker_url) as conn:
+        for table in ("audit_events", "projects", "source_uploads", "analysis_snapshots"):
+            query = sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table))
+            assert conn.execute(query).fetchone() == (0,), table
 
 
 def test_a_workspace_context_shows_only_that_workspace(tenants: Any, database: Any) -> None:

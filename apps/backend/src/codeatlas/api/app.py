@@ -9,15 +9,17 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from codeatlas import __version__
 from codeatlas.api.errors import document_error_responses, install_error_handlers
 from codeatlas.api.middleware import RequestContextMiddleware
-from codeatlas.api.routes import account, auth, health, workspaces
+from codeatlas.api.routes import account, activity, auth, health, jobs, projects, workspaces
 from codeatlas.core.config import Settings, get_settings
 from codeatlas.db.engine import create_db_engine
 from codeatlas.db.migrate import head_revision
 from codeatlas.db.session import create_session_factory
+from codeatlas.identity.breach import PwnedPasswordsChecker
 from codeatlas.identity.events import SecurityEventRecorder
 from codeatlas.identity.passwords import PasswordHasher
 from codeatlas.identity.rate_limit import RateLimiter
 from codeatlas.identity.service import IdentityDeps
+from codeatlas.storage.blobs import LocalFilesystemBlobStore
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -45,11 +47,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         hasher=PasswordHasher.from_settings(settings),
         rate_limiter=RateLimiter(engine),
         events=SecurityEventRecorder(engine),
+        breach_checker=PwnedPasswordsChecker.from_settings(settings),
     )
     app.state.expected_schema_revision = head_revision()
+    app.state.blobs = LocalFilesystemBlobStore.from_settings(settings)
 
     install_error_handlers(app)
-    for module in (health, auth, account, workspaces):
+    for module in (health, auth, account, workspaces, projects, jobs, activity):
         app.include_router(module.router)
     document_error_responses(app)
 

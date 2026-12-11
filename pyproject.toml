@@ -112,6 +112,11 @@ source_modules = [
     "codeatlas.db",
     "codeatlas.email",
     "codeatlas.identity",
+    "codeatlas.ingestion",
+    "codeatlas.jobs",
+    "codeatlas.projects",
+    "codeatlas.snapshots",
+    "codeatlas.storage",
     "codeatlas.tenancy",
     "codeatlas.worker",
 ]

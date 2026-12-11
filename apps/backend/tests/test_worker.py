@@ -26,6 +26,7 @@ def test_worker_processes_the_outbox_until_stop_is_requested(
 
     monkeypatch.setattr("codeatlas.worker.runner.ping_database", lambda _engine: None)
     monkeypatch.setattr("codeatlas.worker.runner.process_email_outbox", fake_outbox)
+    monkeypatch.setattr(Worker, "process_jobs", lambda _self: False)  # covered with PostgreSQL
     settings: Settings = make_settings(worker_poll_interval_seconds=0.01)
     worker = Worker(settings, create_engine("sqlite://"), sender=InMemoryEmailSender())
     thread = threading.Thread(target=worker.run)
@@ -59,6 +60,7 @@ def test_a_failing_iteration_doesnt_stop_the_worker(
 
     monkeypatch.setattr("codeatlas.worker.runner.ping_database", lambda _engine: None)
     monkeypatch.setattr("codeatlas.worker.runner.process_email_outbox", flaky)
+    monkeypatch.setattr(Worker, "process_jobs", lambda _self: False)
 
     worker.run()
 

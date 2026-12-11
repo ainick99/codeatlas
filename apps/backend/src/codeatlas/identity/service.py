@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from codeatlas.core.clock import utcnow
 from codeatlas.core.config import Settings
 from codeatlas.core.errors import (
     EmailTakenError,
@@ -25,6 +26,7 @@ from codeatlas.core.errors import (
     WeakPasswordError,
 )
 from codeatlas.db.session import RlsContext, set_rls_context
+from codeatlas.identity.breach import BreachChecker
 from codeatlas.identity.events import RequestMeta, SecurityEventRecorder, add_security_event
 from codeatlas.identity.models import (
     EmailKind,
@@ -34,7 +36,13 @@ from codeatlas.identity.models import (
     UserSession,
 )
 from codeatlas.identity.outbox import enqueue_email
-from codeatlas.identity.passwords import PROBLEM_MESSAGES, PasswordHasher, password_problems
+from codeatlas.identity.passwords import (
+    PROBLEM_MESSAGES,
+    PasswordHasher,
+    PasswordProblem,
+    normalize_password,
+    password_problems,
+)
 from codeatlas.identity.rate_limit import HOUR_SECONDS, LOGIN_WINDOW_SECONDS, RateLimiter
 from codeatlas.identity.sessions import (
     Authenticated,
@@ -42,7 +50,6 @@ from codeatlas.identity.sessions import (
     revoke_session,
     revoke_user_sessions,
     start_session,
-    utcnow,
 )
 from codeatlas.identity.tokens import looks_like_token, token_digest
 from codeatlas.identity.validation import clean_display_name, normalize_email
@@ -56,6 +63,7 @@ class IdentityDeps:
     hasher: PasswordHasher
     rate_limiter: RateLimiter
     events: SecurityEventRecorder
+    breach_checker: BreachChecker | None = None  # ADR-0017; None when the check is off
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,13 +105,37 @@ def _enforce_failure_delay(
         raise RateLimitedError(delay.retry_after_seconds)
 
 
-def _check_password(password: str, *, email: str, display_name: str) -> None:
+def _check_password(
+    password: str, *, email: str, display_name: str, field: str = "password"
+) -> None:
     problems = password_problems(password, email=email, display_name=display_name)
     if problems:
         raise WeakPasswordError(
             " ".join(PROBLEM_MESSAGES[problem] for problem in problems),
-            field="password",
+            field=field,
             problems=[problem.value for problem in problems],
+        )
+
+
+def _check_breach(
+    deps: IdentityDeps,
+    password: str,
+    meta: RequestMeta,
+    *,
+    field: str,
+    user_id: UUID | None = None,
+) -> None:
+    """Reject passwords from known breaches (ADR-0017); fails open when the service is down."""
+    if deps.breach_checker is None:
+        return
+    breached = deps.breach_checker.is_breached(normalize_password(password))
+    if breached is None:
+        deps.events.record("password_breach_check_unavailable", user_id, meta)
+    elif breached:
+        raise WeakPasswordError(
+            PROBLEM_MESSAGES[PasswordProblem.BREACHED],
+            field=field,
+            problems=[PasswordProblem.BREACHED.value],
         )
 
 
@@ -126,6 +158,7 @@ def sign_up(
     _check_password(password, email=normalized, display_name=name)
     if db.scalar(select(User.id).where(User.email_normalized == normalized)) is not None:
         raise EmailTakenError
+    _check_breach(deps, password, meta, field="password")
     user = User(
         email=email.strip(),
         email_normalized=normalized,
@@ -233,7 +266,13 @@ def change_password(
         deps.events.record("password_change_failed", user.id, meta)
         raise IncorrectPasswordError
     deps.rate_limiter.clear_sign_in_failures(user.email_normalized)
-    _check_password(new_password, email=user.email_normalized, display_name=user.display_name)
+    _check_password(
+        new_password,
+        email=user.email_normalized,
+        display_name=user.display_name,
+        field="new_password",
+    )
+    _check_breach(deps, new_password, meta, field="new_password", user_id=user.id)
     user.password_hash = deps.hasher.hash(new_password)
     user.password_changed_at = utcnow()
     revoke_user_sessions(db, user.id, keep=auth.session.id)
@@ -304,7 +343,13 @@ def reset_password(
     if record is None or user is None or user.disabled_at is not None:
         deps.events.record("password_reset_invalid_token", None, meta)
         raise InvalidTokenError
-    _check_password(new_password, email=user.email_normalized, display_name=user.display_name)
+    _check_password(
+        new_password,
+        email=user.email_normalized,
+        display_name=user.display_name,
+        field="new_password",
+    )
+    _check_breach(deps, new_password, meta, field="new_password", user_id=user.id)
     record.used_at = utcnow()
     user.password_hash = deps.hasher.hash(new_password)
     user.password_changed_at = utcnow()

@@ -266,7 +266,8 @@ Performance numbers below are targets until measured in Milestone 12; none has b
 
 ## 9. Default limits
 
-All limits are configuration values with these defaults. Rejections use the listed codes.
+All limits are configuration values with these defaults. Rejections use the listed codes, which the
+API returns in lower case like its other error codes (for example `archive_unsafe_path`).
 
 | Limit | Default | When exceeded |
 |---|---|---|

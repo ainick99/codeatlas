@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Identity and tenancy tables implemented in Milestone 3 (migration `0001`); the other tables are the plan for Milestones 4–8 |
+| **Status** | Identity and tenancy tables implemented in Milestone 3 (migration `0001`); projects, uploads, jobs and snapshots in Milestone 4 (`0002`); the other tables are the plan for Milestones 5–8 |
 | **Date** | 2026-12-11 |
 | **Related** | [System design](SYSTEM_DESIGN.md) · [Threat model](THREAT_MODEL.md) · [ADR-0008 tenant isolation](decisions/0008-tenant-isolation-rls.md) |
 
@@ -223,14 +223,17 @@ The user context (`app.user_id`) is set for every authenticated request, so a us
 own workspaces; the workspace context (`app.org_id`) is set only after the membership check of a
 workspace route. Creating a workspace sets the new workspace's ID as context before inserting it.
 
-Planned for jobs (Milestone 4): the worker claims across workspaces with a policy limited to the
-worker role, then processes each job in transactions whose `app.org_id` is the job's
-`organization_id`, so every other table stays scoped:
+Migration `0002` gives `projects`, `source_uploads` and `analysis_snapshots` one policy each,
+`USING (organization_id = app_org_id()) WITH CHECK (organization_id = app_org_id())`, created by a
+`tenant_isolation(table)` helper defined in the migration itself. Jobs differ: the worker claims
+across workspaces with a policy limited to the worker role, then runs each job in transactions
+whose `app.org_id` is the job's `organization_id`, so every other table stays scoped (a test hands
+the worker a job whose payload names another workspace's upload and checks it finds nothing):
 
 ```sql
-CREATE POLICY tenant_isolation ON jobs TO codeatlas_app
+CREATE POLICY jobs_tenant_isolation ON jobs TO codeatlas_app
     USING (organization_id = app_org_id()) WITH CHECK (organization_id = app_org_id());
-CREATE POLICY worker_claim ON jobs TO codeatlas_worker
+CREATE POLICY jobs_worker_queue ON jobs TO codeatlas_worker
     USING (true) WITH CHECK (true);
 ```
 
@@ -269,8 +272,8 @@ Implemented in Milestone 3 (`apps/backend/tests/`):
 | Role | Used by | Attributes | Privileges |
 |---|---|---|---|
 | `codeatlas_owner` | Migrations (the `migrate` service) | Login, no superuser, no `BYPASSRLS` | Owns the database, schema objects and tables; `FORCE ROW LEVEL SECURITY` applies to it too |
-| `codeatlas_app` | API | Login, no superuser, no `BYPASSRLS` | `users`, `user_sessions`, `rate_limit_buckets`, `organizations`: `SELECT, INSERT, UPDATE` · `memberships`, `sign_in_failures`: also `DELETE` · reset and verification tokens: `SELECT, UPDATE` · `email_outbox`, `security_events`, `audit_events`: `SELECT, INSERT` |
-| `codeatlas_worker` | Worker | Login, no superuser, no `BYPASSRLS` | `users`: `SELECT` · `email_outbox`: `SELECT, UPDATE` · reset and verification tokens: `SELECT, INSERT, UPDATE` |
+| `codeatlas_app` | API | Login, no superuser, no `BYPASSRLS` | `users`, `user_sessions`, `rate_limit_buckets`, `organizations`, `projects`, `source_uploads`, `analysis_snapshots`, `jobs`: `SELECT, INSERT, UPDATE` · `memberships`, `sign_in_failures`: also `DELETE` · reset and verification tokens: `SELECT, UPDATE` · `email_outbox`, `security_events`, `audit_events`: `SELECT, INSERT` |
+| `codeatlas_worker` | Worker | Login, no superuser, no `BYPASSRLS` | `users`: `SELECT` · `email_outbox`: `SELECT, UPDATE` · reset and verification tokens: `SELECT, INSERT, UPDATE` · `jobs`: `SELECT, INSERT, UPDATE` · `source_uploads`, `analysis_snapshots`: `SELECT, UPDATE` · `projects`: `SELECT, DELETE` (the purge; its children go by cascade) · `audit_events`: `SELECT, INSERT` |
 
 Both application roles can read `alembic_version` (for the readiness check), connect and create
 temporary tables, and nothing else: they can't create objects in the schema, and `PUBLIC` has no
@@ -312,9 +315,9 @@ The CSRF token is not stored: it is an HMAC of the session ID under a server key
 
 | Table | Key columns | Constraints and notes |
 |---|---|---|
-| `projects` | `id`, `organization_id`, `name`, `slug`, `description`, `created_by`, `created_at`, `updated_at`, `deleted_at` | `UNIQUE (organization_id, slug) WHERE deleted_at IS NULL`; `UNIQUE (organization_id, id)` |
-| `source_uploads` | `id`, `organization_id`, `project_id`, `uploaded_by`, `original_filename` (sanitized, ≤ 255), `size_bytes`, `sha256`, `storage_key`, `entry_count`, `status` (`accepted`, `rejected`, `analyzed`, `expired`), `rejection_code`, `idempotency_key`, `archive_expires_at`, `created_at` | `UNIQUE (organization_id, idempotency_key)`; `storage_key` built from IDs only |
-| `jobs` | `id`, `organization_id`, `project_id`, `kind`, `status`, `priority`, `payload` (IDs only), `idempotency_key`, `attempts`, `max_attempts`, `run_after`, `locked_by`, `lease_expires_at`, `heartbeat_at`, `progress_stage`, `progress_percent`, `cancel_requested_at`, `error_code`, `error_message` (safe text), `created_by`, `created_at`, `started_at`, `finished_at` | `UNIQUE (organization_id, kind, idempotency_key)`; `progress_percent BETWEEN 0 AND 100`; partial index on `(priority DESC, run_after)` where `status = 'queued'` |
+| `projects` | `id`, `organization_id`, `name`, `slug`, `description` (≤ 500), `created_by`, `created_at`, `updated_at`, `deleted_at` | `UNIQUE (organization_id, slug) WHERE deleted_at IS NULL`, so a deleted project frees its name at once; `UNIQUE (organization_id, id)` |
+| `source_uploads` | `id`, `organization_id`, `project_id`, `uploaded_by`, `original_filename` (display only, last segment, no control characters, ≤ 255), `size_bytes`, `sha256`, `storage_key`, `entry_count`, `status` (`accepted`, `analyzed`, `rejected`, `expired`), `rejection_code`, `idempotency_key`, `archive_expires_at`, `created_at` | Holds accepted archives only: archives refused by the API leave an `upload.rejected` audit event and nothing else; `rejected` marks archives the sandbox refused. `UNIQUE (organization_id, idempotency_key)`: keys live as long as the upload, and reusing one for different content is refused; `storage_key` built from IDs only |
+| `jobs` | `id`, `organization_id`, `project_id` (null for jobs that outlive their project's rows, such as its purge), `kind` (`analyze_upload`, `purge_project`, `expire_archive`), `status`, `priority`, `payload` (IDs only, ≤ 2 KB), `idempotency_key`, `attempts`, `max_attempts`, `run_after`, `locked_by`, `lease_expires_at`, `heartbeat_at`, `progress_stage`, `progress_percent`, `cancel_requested_at`, `error_code`, `error_message` (fixed text), `created_by`, `created_at`, `started_at`, `finished_at` | `UNIQUE (organization_id, kind, idempotency_key)`; `progress_percent BETWEEN 0 AND 100`; partial indexes on `run_after` (queued), `organization_id` (running) and `lease_expires_at` (running) |
 
 ### 4.4 Analysis snapshots
 
@@ -323,7 +326,7 @@ marks the snapshot ready.
 
 | Table | Key columns | Constraints and notes |
 |---|---|---|
-| `analysis_snapshots` | `id`, `organization_id`, `project_id`, `upload_id`, `job_id`, `status` (`pending`, `ready`, `partial`, `failed`), `analyzer_version`, `schema_version`, `adapter_versions` (jsonb: adapters and grammar versions), `stats` (jsonb: counts, languages, line totals), `result_digest`, `created_at`, `finished_at` | `UNIQUE (organization_id, id)` |
+| `analysis_snapshots` | `id`, `organization_id`, `project_id`, `upload_id`, `status` (`pending`, `ready`, `partial`, `failed`), `analyzer_version`, `schema_version`, `stats` (jsonb ≤ 16 KB), `result_digest`, `error_code`, `created_at`, `finished_at` | `UNIQUE (organization_id, id)`. Milestone 4 records the sandbox's archive inventory in `stats` (files, directories, bytes, skipped entries by reason); `adapter_versions` and the per-file tables arrive with the parsers (Milestone 5) and snapshot persistence (Milestone 6). The job that builds a snapshot names it in its payload |
 | `snapshot_directories` | `id`, `organization_id`, `snapshot_id`, `path`, `parent_id`, `depth`, `file_count`, `loc_code`, `symbol_count` | `UNIQUE (snapshot_id, path)`; root directory has `path = ''` |
 | `snapshot_files` | `id`, `organization_id`, `snapshot_id`, `directory_id`, `path`, `name`, `extension`, `language`, `size_bytes`, `content_sha256`, `analysis_status` (`analyzed`, `parse_error`, `skipped_size`, `skipped_binary`, `skipped_ignored`, `skipped_unsupported`, `skipped_not_regular`, `decode_error`), `module_name` (dotted Python name or path-based ES module name), `loc_code`, `loc_comment`, `loc_blank`, `symbol_count`, `complexity_max`, `complexity_total`, `fan_in`, `fan_out` | `UNIQUE (snapshot_id, path)`; path is the validated logical path, never a filesystem path |
 | `symbols` | `id`, `organization_id`, `snapshot_id`, `file_id`, `parent_symbol_id`, `symbol_key` (deterministic), `kind` (`class`, `function`, `method`, `variable`, `constant`, `interface`, `type_alias`, `enum`, `namespace`), `name`, `qualified_name`, `signature` (≤ 512), `doc_excerpt` (≤ 500), `is_exported`, `start_line`, `start_col`, `end_line`, `end_col`, `complexity`, `complexity_is_approximate` | `UNIQUE (snapshot_id, symbol_key)`; `start_line <= end_line` |
@@ -344,7 +347,7 @@ marks the snapshot ready.
 
 | Table | Key columns | Constraints and notes |
 |---|---|---|
-| `audit_events` | `id`, `organization_id`, `actor_user_id` (nullable for system actions), `action` (for example `project.created`, `upload.rejected`, `member.role_changed`, `ai.enabled`), `target_type`, `target_id`, `project_id` (nullable, for the activity feed), `metadata` (bounded jsonb, no secrets, no source text), `request_id`, `created_at` | Append-only: application roles have `INSERT` and `SELECT` only; retention purge runs through a separate maintenance path. Milestone 3 records `workspace.created`, `workspace.renamed`, `member.role_changed`, `member.removed` and `member.left`; the foreign key on `project_id` arrives with the `projects` table |
+| `audit_events` | `id`, `organization_id`, `actor_user_id` (nullable for system actions), `action` (for example `project.created`, `upload.rejected`, `member.role_changed`, `ai.enabled`), `target_type`, `target_id`, `project_id` (nullable, for the activity feed), `metadata` (bounded jsonb, no secrets, no source text), `request_id`, `created_at` | Append-only: application roles have `INSERT` and `SELECT` only; retention purge runs through a separate maintenance path. `project_id`, like `target_id`, is a historical reference without a foreign key: cascades must not rewrite the log, and events outlive a purged project. Recorded so far: `workspace.created`, `workspace.renamed`, `member.role_changed`, `member.removed`, `member.left`, `project.created`, `project.renamed`, `project.deleted`, `project.purged`, `upload.accepted`, `upload.rejected`, `upload.expired`, `analysis.succeeded`, `analysis.failed`, `analysis.cancelled`, `job.cancel_requested`, `job.retried` |
 
 ### 4.7 Later milestones
 
@@ -405,10 +408,10 @@ These are estimates to be replaced by measurements in Milestone 12.
 
 | Data | Retention (default) | Mechanism |
 |---|---|---|
-| Raw archives in object storage | Deleted 7 days after the analysis finishes; archives rejected by the API are never stored | `prune_retention` job |
+| Raw archives in object storage | Deleted 7 days after the analysis finishes (succeeded, failed or cancelled); archives rejected by the API are never stored | An `expire_archive` job per upload, scheduled when its analysis settles |
 | File content blobs | While any snapshot in the workspace references them | Garbage collection after snapshot deletion |
 | Snapshots | Latest 10 per project | `prune_retention` job |
-| Deleted projects and workspaces | Hidden immediately; rows and blobs purged within 24 hours | `purge_project`, `purge_workspace` jobs |
+| Deleted projects and workspaces | Hidden immediately; a project's rows and archives are purged by a `purge_project` job right away, after its running jobs stop (well within 24 hours); workspace deletion arrives later | `purge_project` (Milestone 4), `purge_workspace` jobs |
 | Sessions | Rows deleted 30 days after expiry or revocation | `prune_retention` |
 | Reset and verification tokens | Deleted 7 days after expiry or use | `prune_retention` |
 | Rate-limit buckets | Deleted after their window | `prune_retention` |
@@ -433,9 +436,11 @@ These are estimates to be replaced by measurements in Milestone 12.
 - Hand-written SQL (functions, policies, triggers, grants) lives in the migration next to the
   generated table definitions, and the downgrade removes it in dependency order; a test applies,
   rolls back and reapplies every migration on a throwaway database.
-- From Milestone 4, a helper creates the RLS policy, the `organization_id` index and the composite
-  foreign key for each new tenant-owned table, so new tables can't skip them; the schema test in
-  §3.4 backs this up. Migration `0001` writes the policies of its three tables by hand.
+- Tenant-owned tables get their policy from a `tenant_isolation(table)` helper defined inside the
+  migration that creates them (so an old migration never changes when a helper does), plus a
+  `UNIQUE (organization_id, id)` and composite foreign keys declared on the models; the schema
+  test in §3.4 fails for any table with an `organization_id` and no forced policy. Migration
+  `0001` writes the policies of its three tables by hand.
 - Production changes follow expand-and-contract so the previous release keeps working during a
   deployment; rollback strategy is documented in Milestone 13.
 

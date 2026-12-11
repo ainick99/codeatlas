@@ -18,6 +18,7 @@ def record_event(
     action: str,
     target_type: str | None = None,
     target_id: UUID | None = None,
+    project_id: UUID | None = None,
     details: dict[str, Any] | None = None,
 ) -> None:
     db.add(
@@ -27,6 +28,7 @@ def record_event(
             action=action,
             target_type=target_type,
             target_id=target_id,
+            project_id=project_id,
             details=details or {},
             request_id=request_id_var.get(),
         )

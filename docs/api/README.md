@@ -41,7 +41,7 @@ and browsers authenticate with a cookie ([ADR-0009](../architecture/decisions/00
 Sessions expire after 72 hours without use or 14 days after sign-in, whichever comes first.
 Changing the password signs out every other session; resetting it signs out all of them.
 
-## Endpoints (Milestone 3)
+## Endpoints (Milestones 3 and 4)
 
 | Method and path | Purpose | Success |
 |---|---|---|
@@ -67,17 +67,77 @@ Changing the password signs out every other session; resetting it signs out all 
 | `GET /api/v1/orgs/{workspace_id}/members` | Members with their roles (members only) | `200 MemberOut[]` |
 | `PATCH /api/v1/orgs/{workspace_id}/members/{user_id}` | Change a member's role (admins; owners for anything involving the owner role) | `200 MemberOut` |
 | `DELETE /api/v1/orgs/{workspace_id}/members/{user_id}` | Remove a member (admins; owners for owners), or leave the workspace | `204` |
+| `GET /api/v1/orgs/{workspace_id}/projects` | Live projects with their latest snapshot | `200 ProjectOut[]` |
+| `POST /api/v1/orgs/{workspace_id}/projects` | Create a project (members) | `201 ProjectOut` |
+| `GET /api/v1/orgs/{workspace_id}/projects/{project_id}` | One project with its latest snapshot | `200 ProjectOut` |
+| `PATCH /api/v1/orgs/{workspace_id}/projects/{project_id}` | Rename it or change its description (members) | `200 ProjectOut` |
+| `DELETE /api/v1/orgs/{workspace_id}/projects/{project_id}` | Delete it (admins): hidden at once, its jobs cancelled, its rows and archives purged in the background | `204` |
+| `POST /api/v1/orgs/{workspace_id}/projects/{project_id}/uploads` | Upload a ZIP archive (members); see below | `202 UploadAcceptedOut` |
+| `GET /api/v1/orgs/{workspace_id}/projects/{project_id}/uploads` | The project's last 100 uploads | `200 UploadOut[]` |
+| `GET /api/v1/orgs/{workspace_id}/projects/{project_id}/activity` | The project's activity, newest first (`limit`, `cursor`) | `200 EventPageOut` |
+| `GET /api/v1/orgs/{workspace_id}/jobs/{job_id}` | A job's state and progress | `200 JobOut` |
+| `POST /api/v1/orgs/{workspace_id}/jobs/{job_id}/cancel` | Cancel a queued job at once, or ask a running one to stop (members) | `200 JobOut` |
+| `POST /api/v1/orgs/{workspace_id}/jobs/{job_id}/retry` | Run a failed analysis again (members) | `200 JobOut` |
+| `GET /api/v1/orgs/{workspace_id}/audit-events` | The workspace's audit log (owners and admins; `limit`, `cursor`) | `200 EventPageOut` |
 
 Request bodies reject unknown fields. The OpenAPI document lists the error statuses each route can
 return. A workspace the user doesn't belong to answers `404`, exactly like one that doesn't exist.
+
+### Uploads
+
+The archive is the request body, not a multipart form, so the server can count and hash it as it
+arrives and stop at the limit:
+
+```http
+POST /api/v1/orgs/{workspace_id}/projects/{project_id}/uploads?filename=repo.zip
+Content-Type: application/zip
+Idempotency-Key: 6f1c0a4e-0b7d-4c5e-9a43-1f2d3e4b5c6d
+X-CSRF-Token: …
+
+<the ZIP bytes>
+```
+
+- `application/x-zip-compressed` (what Windows browsers report) and `application/octet-stream` are
+  accepted too. `filename` is for display only; it never names a file on disk.
+- The archive gets the first-line checks at once ([ADR-0010](../architecture/decisions/0010-sandboxed-untrusted-input.md)):
+  a refused archive is answered `422` with one of the codes below and is not stored. An accepted
+  one is stored, and its upload record, pending snapshot, analysis job and audit event are
+  committed together; the answer is `202` with the upload, the job and the snapshot ID.
+- Sending the same `Idempotency-Key` again returns the original upload and job instead of creating
+  new ones; reusing a key for different content, or for another project, is refused
+  (`422 idempotency_key_reused`). Keys belong to the workspace and live as long as the upload.
+- `identical_snapshot_id` names an earlier ready snapshot of the same project made from the same
+  bytes by the same analyzer version; a client can offer it and cancel the new job.
+
+### Jobs
+
+A job is `queued`, `running`, `succeeded`, `failed` or `cancelled`. While it runs,
+`progress_stage` names the step (`starting`, `downloading`, `reading_archive`, `saving_results`;
+`retrying` and `waiting` while queued again) and `progress_percent` only moves forward within a run;
+100 means done. Clients poll `GET …/jobs/{job_id}` with backoff. Transient failures (storage
+unavailable, a crashed analysis process, a stopped worker) are retried after about 30 seconds,
+2 minutes and 8 minutes; after the last attempt, or at once for a permanent failure, the job fails
+with an `error_code`:
+
+| `error_code` | Meaning | Retry allowed |
+|---|---|---|
+| `archive_*` (as below) | The sandbox's own read refused the archive | No: upload a corrected archive |
+| `analysis_timeout` | The analysis took longer than 15 minutes | Yes |
+| `analysis_crashed`, `worker_lost`, `storage_unavailable`, `internal_error` | Transient failures that used up their attempts | Yes |
+| `archive_missing`, `archive_expired` | The archive is no longer stored | No: upload it again |
+| `results_invalid` | The analysis produced output that failed validation | Yes |
+
+In Milestone 4 the analysis reads and inventories the archive in the sandbox; the snapshot's
+`stats` give files, directories, bytes and skipped entries by reason (`file_too_large`,
+`entry_not_regular_file`). Parsing arrives in Milestone 5.
 
 ### Roles
 
 | Permission | Viewer | Member | Admin | Owner |
 |---|---|---|---|---|
 | See the workspace and its members | ✓ | ✓ | ✓ | ✓ |
-| Read projects (Milestone 4) | ✓ | ✓ | ✓ | ✓ |
-| Create and change projects (Milestone 4) | | ✓ | ✓ | ✓ |
+| Read projects, uploads, jobs and project activity | ✓ | ✓ | ✓ | ✓ |
+| Create and rename projects, upload, cancel and retry jobs | | ✓ | ✓ | ✓ |
 | Manage members, delete projects, read the audit log | | | ✓ | ✓ |
 | Rename the workspace, manage owners, manage AI settings | | | | ✓ |
 
@@ -98,10 +158,15 @@ Errors use RFC 9457 problem details (`application/problem+json`) with a stable `
 | 403 | `cross_site_request` | An unsafe request from another site |
 | 403 | `forbidden` | The user's role doesn't allow the action |
 | 404 | `not_found` | Unknown resource, or one the user can't see |
-| 409 | `email_taken`, `last_owner` | Conflicts with the current state |
+| 409 | `email_taken`, `last_owner`, `project_exists`, `job_not_cancellable`, `job_not_retryable` | Conflicts with the current state |
+| 413 | `upload_too_large` | The upload is over 50 MiB (refused while it streams) |
+| 415 | `unsupported_media_type` | The upload isn't sent as `application/zip` |
 | 422 | `validation_error`, `weak_password`, `incorrect_password` | Invalid input; `weak_password` lists the policy problems, `incorrect_password` means the current password was wrong |
+| 422 | `archive_invalid`, `archive_too_many_entries`, `archive_directory_too_large`, `archive_too_large_uncompressed`, `archive_suspicious_ratio`, `archive_unsafe_path`, `archive_duplicate_entry`, `archive_encrypted`, `archive_unsupported_compression` | The archive breaks a rule in the table below |
+| 422 | `idempotency_key_reused` | The `Idempotency-Key` was already used for different content |
 | 429 | `rate_limited` | Too many attempts; `Retry-After` gives the seconds to wait |
 | 429 | `sign_in_locked` | 100 consecutive failed sign-ins for the address: only a password reset unlocks it (no `Retry-After`) |
+| 503 | `storage_unavailable` | File storage couldn't take the archive; try again |
 
 ### Rate limits
 
@@ -115,3 +180,24 @@ Errors use RFC 9457 problem details (`application/problem+json`) with a stable `
 | Resending the verification email | 3 per user per hour |
 | Redeeming reset and verification links | 20 per IP address per hour, shared by both |
 | Workspace creation | 20 per user per hour |
+| Uploads | 20 per user per hour |
+| Analyses running at once | 2 per workspace (further jobs wait in the queue) |
+
+### Archive limits (PRD §9)
+
+| Limit | Default | When exceeded |
+|---|---|---|
+| Upload size | 50 MiB | `413 upload_too_large` |
+| Entries | 20,000 | `archive_too_many_entries` |
+| Central directory | 16 MiB | `archive_directory_too_large` |
+| Total uncompressed (counted while reading) | 512 MiB | `archive_too_large_uncompressed` |
+| One entry uncompressed | 32 MiB | Entry listed, content skipped: `file_too_large` |
+| Compression ratio of an entry of 1 MiB or more | 200:1 | `archive_suspicious_ratio` |
+| Path length, depth, name length | 512 characters, 64 levels, 255 characters | `archive_unsafe_path` |
+| Absolute paths, `..` or `.` segments, drive letters, NUL or control characters | Refused | `archive_unsafe_path` |
+| The same path twice, a file where a directory is needed, overlapping entries | Refused | `archive_duplicate_entry` |
+| Encryption | Refused | `archive_encrypted` |
+| Compression other than Stored and Deflate | Refused | `archive_unsupported_compression` |
+| Links, devices and other special entries | Never created or followed | Entry listed: `entry_not_regular_file` |
+| Not a ZIP, truncated, data before the first entry or after the end record | Refused | `archive_invalid` |
+| Analysis time | 15 minutes | Job fails with `analysis_timeout` |

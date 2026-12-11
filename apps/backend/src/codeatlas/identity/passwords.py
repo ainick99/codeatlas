@@ -46,6 +46,7 @@ class PasswordProblem(StrEnum):
     COMMON = "common"
     REPETITIVE = "repetitive_or_sequential"
     CONTEXT = "contains_account_details"
+    BREACHED = "breached"
 
 
 PROBLEM_MESSAGES: dict[PasswordProblem, str] = {
@@ -54,6 +55,7 @@ PROBLEM_MESSAGES: dict[PasswordProblem, str] = {
     PasswordProblem.COMMON: "This password is on a list of commonly used passwords.",
     PasswordProblem.REPETITIVE: "Avoid repeated or sequential characters.",
     PasswordProblem.CONTEXT: "Don't base the password on your email, name or the product name.",
+    PasswordProblem.BREACHED: "This password appeared in a data breach. Choose another one.",
 }
 
 

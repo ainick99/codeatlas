@@ -1,0 +1,86 @@
+"""Sandbox entry point (ADR-0010): ``python -I -m codeatlas_analysis.sandbox``.
+
+The worker starts this in a child process with an empty environment and the archive as the only
+input. On Linux the child lowers its own resource limits, hard limits included so they can't be
+raised again, before it reads anything. It writes ``progress.json`` while it works and
+``results.json`` when it's done, both into the output directory under those fixed names, and
+nothing else: no file is ever named after an archive entry.
+
+Milestone 4 reads and inventories the archive; the parsers arrive in Milestone 5.
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from codeatlas_analysis.archive import ArchiveLimits, ArchiveRejectedError, read_archive
+from codeatlas_analysis.results import canonical_json, inventory_results, rejected_results
+
+RESULTS_FILE = "results.json"
+PROGRESS_FILE = "progress.json"
+OUTPUT_LIMIT_BYTES = 64 * 1024 * 1024
+OPEN_FILES_LIMIT = 64
+PROGRESS_EVERY = 200
+
+
+def apply_resource_limits(cpu_seconds: int, memory_bytes: int) -> None:
+    """Lower CPU time, address space, output size, open files and core dumps (Linux only:
+    Windows development hosts rely on the worker's wall-clock timeout)."""
+    if sys.platform != "win32":
+        import resource
+
+        wanted = {
+            resource.RLIMIT_CORE: 0,
+            resource.RLIMIT_CPU: cpu_seconds,
+            resource.RLIMIT_AS: memory_bytes,
+            resource.RLIMIT_FSIZE: OUTPUT_LIMIT_BYTES,
+            resource.RLIMIT_NOFILE: OPEN_FILES_LIMIT,
+        }
+        for which, value in wanted.items():
+            _, hard = resource.getrlimit(which)
+            limit = value if hard == resource.RLIM_INFINITY else min(value, hard)
+            resource.setrlimit(which, (limit, limit))
+
+
+def _write(path: Path, data: Any) -> None:
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_bytes(canonical_json(data))
+    temporary.replace(path)
+
+
+def run(archive: Path, output: Path, limits: ArchiveLimits) -> dict[str, Any]:
+    last_reported = 0
+
+    def report(done: int, total: int) -> None:
+        nonlocal last_reported
+        if done == total or done - last_reported >= PROGRESS_EVERY:
+            last_reported = done
+            _write(output / PROGRESS_FILE, {"processed": done, "total": total})
+
+    try:
+        results = inventory_results(read_archive(archive, limits, progress=report))
+    except ArchiveRejectedError as exc:
+        results = rejected_results(exc)
+    _write(output / RESULTS_FILE, results)
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -I -m codeatlas_analysis.sandbox")
+    parser.add_argument("--archive", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--limits", required=True, help="ArchiveLimits as a JSON object")
+    parser.add_argument("--cpu-seconds", type=int, required=True)
+    parser.add_argument("--memory-bytes", type=int, required=True)
+    args = parser.parse_args(argv)
+
+    apply_resource_limits(args.cpu_seconds, args.memory_bytes)
+    limits = ArchiveLimits.from_dict(json.loads(args.limits))
+    run(args.archive, args.output, limits)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

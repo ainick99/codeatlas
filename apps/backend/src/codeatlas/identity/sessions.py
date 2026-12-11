@@ -2,12 +2,13 @@
 expiry, revocation."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
+from codeatlas.core.clock import utcnow
 from codeatlas.core.config import Settings
 from codeatlas.identity.models import User, UserSession
 from codeatlas.identity.tokens import looks_like_token, new_token, token_digest
@@ -19,10 +20,6 @@ TOUCH_INTERVAL = timedelta(minutes=1)
 class Authenticated:
     user: User
     session: UserSession
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 def start_session(

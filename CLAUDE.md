@@ -29,8 +29,11 @@
 - `pnpm dev:web`: Next.js on 127.0.0.1:3000; open the app through Caddy at http://localhost:8090.
 - `pnpm lint:py` (Ruff, mypy, native) · `pnpm test:py` (import-linter + pytest in the container) ·
   `pnpm check:web` · `pnpm check` (everything) · `pnpm openapi` (regenerate API contract + TS types) ·
-  `pnpm test:e2e` (needs the stack and `pnpm dev:web`).
+  `pnpm test:e2e` (needs the stack; starts the web dev server itself if none is running).
 - Database tests create and drop their own throwaway database; never point them at real data.
+- Archives, blobs and scratch files go under `.data/` in the repository (on D:), never the system
+  drive or temp folders (owner's instruction, 2026-12-11). The worker doesn't auto-reload: restart
+  it after changing code it runs.
 - Details: `docs/operations/LOCAL_DEVELOPMENT.md`.
 
 ## Environment notes (Windows host)

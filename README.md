@@ -3,8 +3,8 @@
 Turn an unfamiliar repository into an explorable, searchable map, built from static evidence and
 never by running the code.
 
-> **Status: Milestone 3 of 15 — accounts, workspaces and tenant isolation (API only).** There is
-> no product UI yet. ZIP ingestion, analysis, the dependency graph and the dashboard arrive in later
+> **Status: Milestone 4 of 15 — projects, secure ZIP ingestion and the job queue (API only).**
+> There is no product UI yet. Parsing, the dependency graph and the dashboard arrive in later
 > milestones. Progress, decisions and verification evidence are tracked in
 > [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md).
 
@@ -19,13 +19,14 @@ Details: [product requirements](docs/product/PRD.md).
 
 ## What exists today
 
-| Area | Implemented so far (Milestones 2–3) |
+| Area | Implemented so far (Milestones 2–4) |
 |---|---|
 | Web app | Next.js 16 app with a foundation page that checks API connectivity through the same origin; the sign-in and dashboard UI arrive in Milestone 7 |
 | API | FastAPI with health and readiness checks, request IDs, problem+json errors, security headers, structured logs; accounts (sign-up, sign-in, sessions, password change, reset and email verification), workspaces, members and roles ([endpoints](docs/api/README.md)) |
 | Security | Argon2id passwords with a NIST-style policy, server-side sessions in `HttpOnly` cookies, CSRF tokens plus Fetch Metadata checks, rate limits in PostgreSQL, security and audit events, tenant isolation enforced by the API and by forced row-level security, least-privilege database roles |
 | Database | PostgreSQL 18 with Alembic migrations, applied by a one-off `migrate` container |
-| Worker | Sends verification and password-reset emails from an outbox, with retries; job processing arrives in Milestone 4 |
+| Projects and ingestion | Projects, ZIP uploads streamed under a size limit with idempotent retries, two lines of archive checks against traversal, bombs, links, lying headers and malformed archives, archive retention and purges |
+| Worker | A PostgreSQL job queue with leases, retries, cancellation and per-workspace fairness; each analysis runs in a sandboxed child process (inventory now, parsers in Milestone 5); also sends account emails |
 | Analysis library | Package skeleton; the analysis engine arrives in Milestone 5 |
 | Local stack | Docker Compose with PostgreSQL 18, Mailpit, Caddy edge proxy, API and worker |
 | Quality gates | Ruff, mypy (strict), pytest (including cross-tenant, role-matrix, session and schema tests), import-linter, Prettier, ESLint, TypeScript, Vitest, Playwright, secret scanning, dependency audits |

@@ -106,6 +106,26 @@ open <http://localhost:8025> to read them. The links point to the configured pub
 (`CODEATLAS_PUBLIC_BASE_URL`); the pages that consume them arrive with the dashboard in a later
 milestone.
 
+### File storage
+
+Uploaded archives (`.data/blobs`) and scratch space for upload spooling and sandbox runs
+(`.data/work`) live inside the repository, which is on D: on the development machine, so large
+temporary files never land on the system drive or in Docker's disk image. `.data/` is ignored by
+Git. Scratch directories are removed when each upload or analysis ends, and the worker sweeps any
+left behind by a crash. To clear stored archives, stop the stack first
+(`pnpm infra:down`), then delete `.data/blobs`.
+
+### Background jobs
+
+The worker claims analysis, archive-expiry and purge jobs from PostgreSQL and runs each analysis in
+a sandboxed child process inside its container. Watch it with:
+
+```powershell
+docker compose --env-file .env -f infra/compose/compose.yaml logs -f worker
+```
+
+It doesn't reload code by itself: restart it after changing anything it runs.
+
 ### Sign-up limit
 
 The local stack allows 100 sign-ups per IP address per hour instead of 10, because development and
@@ -134,7 +154,7 @@ All host ports bind to 127.0.0.1 and can be changed in `.env`.
 | `pnpm check:web` | `prettier --check`, `eslint --max-warnings=0`, `tsc --noEmit`, `vitest run`, `next build` |
 | `pnpm check` | All three |
 | `pnpm openapi` | Regenerates `apps/web/openapi.json` and `apps/web/src/lib/api/schema.d.ts`; commit both |
-| `pnpm test:e2e` | Playwright against <http://localhost:8090>; needs the stack and `pnpm dev:web` running |
+| `pnpm test:e2e` | Playwright against <http://localhost:8090>; needs the stack, and starts the web dev server if it isn't running |
 
 Tests marked `db` need PostgreSQL: `CODEATLAS_TEST_ADMIN_URL` (a superuser URL) and the three
 `CODEATLAS_DB_*_PASSWORD` variables, which the `backend-tools` container gets from `.env`. Without
@@ -145,8 +165,9 @@ them the tests are skipped, except in CI (`CI` set), where they fail instead.
 The end-to-end tests drive a real browser against the stack through Caddy: the session cookie,
 CSRF protection, a cross-site request (from `http://127.0.0.1:8090`, which is another site than
 `localhost`), and password reset and email verification through the worker and Mailpit's API.
-They need `pnpm infra:up` and `pnpm dev:web` running, and create uniquely named accounts in the
-local database each time.
+They need the stack (`pnpm infra:up`); Playwright starts the web dev server itself when nothing
+answers on port 3000, and reuses one you already run. Each run creates uniquely named accounts in
+the local database.
 
 CI uses Playwright's bundled Chromium. Locally, either use an installed browser:
 
@@ -171,6 +192,8 @@ pnpm --filter @codeatlas/web exec playwright install chromium
 | `pnpm infra:up` fails with `set CODEATLAS_DB_OWNER_PASSWORD in .env` (or another variable) | `.env` predates Milestone 3: copy `.env.example` to `.env` again. |
 | The API is unhealthy and `/api/readyz` reports `migrations: SchemaOutOfDateError` | The database is behind the code: run `pnpm infra:up`, which runs the `migrate` service. |
 | Sign-up answers `429` locally | The sign-up limit for your address is used up for this hour; raise `CODEATLAS_RATE_LIMIT_SIGNUP_PER_IP` in `.env` or wait. |
+| A job stays `queued` | The worker isn't running or still runs old code: check `docker compose … ps` and restart the worker. Two analyses per workspace run at once; the rest wait. |
+| An upload answers `422` with an `archive_…` code | The archive broke one of the upload rules; the table in [docs/api](../api/README.md#archive-limits-prd-9) lists them. |
 | Sign-in answers `429` with `sign_in_locked` | 100 consecutive failed sign-ins for that address: reset the password (the email arrives in Mailpit). Shorter waits (`rate_limited`) end after the `Retry-After` seconds. |
 | `pnpm install` reports an unmet `eslint` peer | Expected: `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react` declare peers only up to ESLint 9, while Next.js documents ESLint 10 support for `eslint-config-next` 16.4+. Linting runs cleanly. |
 | pnpm refuses a just-published version | pnpm 12 waits one day (`minimumReleaseAge`) before installing new releases; this is deliberate. |

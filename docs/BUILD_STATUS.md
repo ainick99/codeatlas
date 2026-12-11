@@ -5,10 +5,9 @@
 > end of every milestone and before any long pause or context reset.
 
 **Last updated:** 2026-12-11
-**Current state:** Milestone 3 (Prompt 3 — schema, migrations, authentication, workspaces, roles
-and tenant isolation) complete, verified and **approved by the owner on 2026-12-11** together with
-every decision in §5; committed locally. Milestone 4 (projects, secure ZIP ingestion, job queue)
-is next.
+**Current state:** Milestone 4 (Prompt 4 — projects, secure ZIP ingestion, job queue) complete,
+verified, reviewed and **approved by the owner on 2026-12-11** (decisions in §5 accepted, commit
+approved); committed locally. Milestone 5 (analysis model and parser adapters) is next.
 **Product features implemented:** accounts, sessions, account recovery, workspaces, members and
 roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 
@@ -76,6 +75,7 @@ roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 | R18 | Next.js sends anonymous telemetry by default | CI disables it; opt-out documented. Local builds in this milestone ran with telemetry enabled |
 | R19 | A container run hung for about 3 hours while the machine slept (Docker's VM was suspended), then finished normally | Observed in Milestone 3 during migration autogeneration; no data affected. Long runs are watched and rerun if needed |
 | R20 | FastAPI 0.167 keeps included routers unflattened in `app.routes` | **Resolved:** the isolation meta-test reads workspace routes from the OpenAPI document |
+| R22 | The machine slept during a test run (as in R19); the run resumed and passed | Observed again in Milestone 4; nothing lost. Long runs are rerun or checked after resuming |
 | R21 | Migration `0001` was revised before its first commit, so a database built from an earlier draft no longer matches it | **Resolved locally:** the dev database was recreated. Rule added to DATA_MODEL §9: committed migrations are never edited |
 
 ## 4. Execution plan (gated milestones)
@@ -86,8 +86,8 @@ roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 | 1 | 1 | PRD, architecture, data model, threat model, ADRs | Diagrams render; links resolve | Done (approved 2026-12-11) |
 | 2 | 2 | Monorepo foundation, tooling, Compose, health endpoints, CI | §6 Milestone 2 | Done (committed as `f9538ad` on 2026-12-11) |
 | 3 | 3 | Schema and migrations, auth, workspaces, roles, RLS | Isolation, role and session tests pass | Done (approved and committed 2026-12-11) |
-| 4 | 4 | Projects, secure ZIP ingestion, PostgreSQL job queue | Adversarial-archive, queue, isolation tests | Next |
-| 5 | 5 | Analysis model, sandbox, Python then JS/TS adapters | Golden-file tests incl. malformed sources | Pending |
+| 4 | 4 | Projects, secure ZIP ingestion, PostgreSQL job queue | Adversarial-archive, queue, isolation tests | Done (approved and committed 2026-12-11) |
+| 5 | 5 | Analysis model, sandbox, Python then JS/TS adapters | Golden-file tests incl. malformed sources | Next |
 | 6 | 6 | Snapshot persistence; tree, search, graph, summary APIs; impact v1 | Graph correctness, pagination, isolation | Pending |
 | 7 | 7 | Product UI on real APIs | Component and E2E tests | Pending |
 | 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Pending |
@@ -95,6 +95,35 @@ roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 | 9–15 | 9–15 | GitHub, teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Approved by the owner on 2026-12-11 (Milestone 4)
+
+The owner reviewed the milestone, asked to continue, approved the commit and chose to move
+Docker's disk image to D: right away.
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Move Docker Desktop's disk image (images, volumes, build cache: about 38 GB) from C: to D:. Done through Docker Desktop's settings; it restarts Docker and the other projects' containers | Approved: move now |
+| 2 | In Milestone 4 a snapshot records the archive inventory only; snapshots made now won't gain per-file rows when Milestone 6 adds them (re-upload to get them) | Accept: development data only |
+| 3 | Idempotency keys live as long as their upload instead of the 24 hours SYSTEM_DESIGN planned, so a late retry can't create a duplicate | Accept |
+| 4 | Archives refused by the sandbox's second line were stored by the API first; they are deleted with the normal 7-day retention | Accept |
+| 5 | Commit Milestone 4 | Committed locally; not pushed |
+
+### Implementation choices made in Milestone 4 (within accepted ADRs)
+
+- Uploads are the raw request body (`application/zip`), not multipart: the server counts and hashes
+  bytes as they arrive, needs no multipart parser, and browsers still report upload progress.
+- The archive rules live in `codeatlas_analysis.archive`, shared by the API's first line and the
+  sandbox's second line, so both apply the same checks; the end records are parsed the way
+  `zipfile` parses them, so both see the same directory.
+- Error codes are lower case like the rest of the API (`archive_unsafe_path`); PRD §9 notes it.
+- The S3 blob store waits for Milestone 13 (ADR-0012 sets no date); the local store refuses any
+  key not built from IDs.
+- Archive expiry and project purges are workspace-scoped jobs, so the worker never needs to scan
+  across workspaces outside the queue itself.
+- `audit_events.project_id` stays without a foreign key: an append-only log must not be rewritten
+  by cascades, and events outlive a purged project.
+- The worker's job handlers run every database step in the job's workspace context.
 
 ### Approved by the owner on 2026-12-11 (Milestone 3)
 
@@ -161,6 +190,50 @@ Milestone 1 threat model and is unchanged.
 | Docker disk location or C: space | Before Milestone 4 (larger test fixtures) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
+
+### Milestone 4 — Projects, secure ZIP ingestion and the job queue (2026-12-11)
+
+**Built:** the ADR-0017 breached-password check (off by default); projects with soft delete and a
+background purge; ZIP uploads streamed under the size limit, hashed, checked on the first line and
+stored with their snapshot, job and audit event in one transaction; idempotent replays; the
+`codeatlas_analysis` archive reader (both lines of defense), versioned results file and sandbox
+entry point; the PostgreSQL job queue (leases, heartbeats, backoff, reaper, fairness, deferral,
+cancellation, retry); worker handlers for analysis, archive expiry and purge; project activity and
+the workspace audit log; migration `0002` with forced RLS, composite foreign keys and grants. All
+file storage lives under `.data/` in the repository, on D:, as the owner asked.
+
+**Verification performed (real results, final state):**
+
+| Check | Command | Result |
+|---|---|---|
+| One entry point | `pnpm check` | Exit code 0 |
+| Python formatting, lint, types | `ruff format --check`, `ruff check`, `python -m mypy` (strict) | Pass; no issues in 108 source files |
+| Module contracts | `lint-imports` (container) | 2 kept, 0 broken (new modules included in the HTTP-free contract) |
+| Python tests | `pnpm test:py` (container) | **377 passed** (backend and analysis), none skipped. With `-W error`, branch coverage 89% (measured on the 367 tests before the last 10 storage tests; code that runs only inside the sandbox child process isn't measured) |
+| Adversarial archive corpus (AC-6) | `analysis/tests/test_archive.py` | Traversal, absolute, drive-letter, backslash, NUL and control-character paths; symlink, device and FIFO entries; duplicates, file/directory conflicts and overlapping entries; ratio bomb; entry-count, directory-size and hidden-record bombs; lying size headers; encryption; bzip2, LZMA and unknown methods; truncated, padded, prefixed and non-ZIP files; nested archives; ZIP64 end records. Each gets its code from both lines of defense |
+| Sandbox | `test_results_and_sandbox.py`, `test_jobs_and_worker.py` | Fixed output names only; isolated `python -I` run with an empty environment; Linux resource limits lowered for good; tampered results refused; no `CODEATLAS_*` variable reaches the child |
+| Queue and worker (AC-9) | `test_jobs_and_worker.py` | End-to-end analysis; sandbox refusal; poison archive failing after 3 attempts with backoff; timeout without retry; cancelling queued and running jobs; a crashed worker's job finishing elsewhere after its lease; concurrent claims; per-workspace fairness; archive expiry; purge and its deferral; a tampered job unable to read another workspace's rows |
+| Isolation (AC-2) | `test_tenant_isolation.py` | All 17 workspace routes return 404 to outsiders, with real rows of workspace A as targets; 401 everywhere without a session |
+| Migrations on the dev database | `pnpm infra:up` | `Running upgrade 0001 -> 0002`; 16 tables; forced RLS on all 7 tenant tables; readiness 200 |
+| Web | `pnpm check:web` | Pass |
+| API contract | `pnpm openapi` | 34 operations; the upload documents its `application/zip` body, `Idempotency-Key` and error statuses |
+| End to end | `playwright test`, Edge | **9 passed**, including an upload analyzed by the real worker and sandbox, and a traversal archive refused with `archive_unsafe_path` |
+| Storage on D: | Directory listing | Archive at `.data/blobs/orgs/<workspace>/uploads/<upload>.zip` under `D:\Claude Atlas Studio`; scratch directory empty after use |
+| Secrets | gitleaks 8.30.1 `dir` | No leaks found |
+| Dependencies | `uv.lock`, `pnpm-lock.yaml` | Unchanged in Milestone 4 (no new dependencies), so the Milestone 3 advisory audits still apply |
+| Docs | Link check | 128 relative links resolve |
+
+**Defects found and fixed during the milestone:** `zipfile` walks central-directory records until
+the bytes run out, so a small claimed count could hide hundreds of thousands of records (now
+counted first); `zipfile` uses ZIP64 records whenever their locator is present and silently cuts
+names at NUL bytes (both now mirrored or caught on raw bytes); an `HTTPError` left its response
+open in the breach check; SQLAlchemy 2.1's deprecated `DISTINCT ON` form turned into a 500; an
+import cycle between audit and tenancy. Each has a test.
+
+**Not run or not verified:** GitHub Actions (no remote); E2E with Playwright's bundled Chromium;
+the worker's non-dumpable flag (Linux only, set but untested); the S3 blob store (Milestone 13);
+upload speed and memory at the 50 MiB limit through Caddy (Milestone 12); the breached-password
+check against the real service (off by default; tested against a local stand-in).
 
 ### Milestone 3 — Database, identity, workspaces and tenant isolation (2026-12-11)
 
@@ -262,7 +335,8 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 1. Owner (recommended): update Node to 26 LTS; move Docker's disk image to D: before Milestone 4
    (13.9 GB left on C:); choose a license before anything is published.
-2. Claude, Milestone 4: the breached-password check from ADR-0017; projects; secure ZIP
-   ingestion (adversarial archive corpus, storage keys from IDs, idempotent uploads); the
-   PostgreSQL job queue with leases and per-workspace fairness; the RLS helper for tenant-owned
-   tables and composite foreign keys; isolation tests extended to the new routes.
+2. Owner: review Milestone 4; decide the items in §5 (including moving Docker's disk image to D:);
+   approve committing it.
+3. Claude, Milestone 5 (after approval): the language-neutral analysis model; Python and
+   JavaScript/TypeScript adapters inside the existing sandbox run; golden-file tests including
+   malformed sources; results schema version 2.

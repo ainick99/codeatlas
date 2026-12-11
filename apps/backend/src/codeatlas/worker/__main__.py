@@ -15,6 +15,7 @@ from codeatlas.core.logging import configure_logging
 from codeatlas.db.engine import create_db_engine, ping_database
 from codeatlas.email.sender import SmtpEmailSender
 from codeatlas.worker.runner import Worker
+from codeatlas.worker.sandbox import make_worker_undumpable
 
 logger = logging.getLogger("codeatlas.worker")
 
@@ -46,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
             logger.info("worker check passed")
             return 0
 
+        make_worker_undumpable()  # the sandbox child can't read this process (ADR-0010)
         worker = Worker(settings, engine, sender=SmtpEmailSender(settings))
 
         def _request_stop(_signum: int, _frame: FrameType | None) -> None:

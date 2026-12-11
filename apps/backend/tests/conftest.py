@@ -7,12 +7,15 @@ production. Tables are truncated after each test. Without the admin URL, databas
 skipped (and reported as skipped).
 """
 
+import io
 import itertools
 import logging
 import os
 import uuid
+import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -43,10 +46,11 @@ type SettingsFactory = Callable[..., Settings]
 
 
 @pytest.fixture
-def make_settings() -> SettingsFactory:
+def make_settings(tmp_path: Path) -> SettingsFactory:
     """Settings from explicit values only, so the developer's environment can't leak in.
 
-    Argon2 runs with tiny parameters to keep tests fast; production refuses them.
+    Argon2 runs with tiny parameters to keep tests fast; production refuses them. Blobs and
+    scratch files go to the test's own temporary directory, never the repository's .data.
     """
 
     def factory(**overrides: Any) -> Settings:
@@ -58,6 +62,8 @@ def make_settings() -> SettingsFactory:
             "public_base_url": PUBLIC_ORIGIN,
             "password_hash_time_cost": 1,
             "password_hash_memory_kib": 64,
+            "blob_store_root": tmp_path / "blobs",
+            "work_root": tmp_path / "work",
         }
         values.update(overrides)
         return settings_from_values(values)
@@ -254,6 +260,31 @@ class ApiClient:
         workspaces = self.get("/api/v1/orgs").json()
         return uuid.UUID(workspaces[0]["id"])
 
+    def create_project(self, workspace_id: uuid.UUID, name: str = "Demo") -> uuid.UUID:
+        response = self.post(f"/api/v1/orgs/{workspace_id}/projects", json={"name": name})
+        assert response.status_code == 201, response.text
+        return uuid.UUID(response.json()["id"])
+
+    def upload(
+        self,
+        workspace_id: uuid.UUID,
+        project_id: uuid.UUID,
+        content: bytes,
+        *,
+        key: str | None = None,
+        content_type: str = "application/zip",
+        filename: str = "repo.zip",
+    ) -> httpx2.Response:
+        headers = {"Content-Type": content_type}
+        if key is not None:
+            headers["Idempotency-Key"] = key
+        return self.post(
+            f"/api/v1/orgs/{workspace_id}/projects/{project_id}/uploads",
+            params={"filename": filename},
+            content=content,
+            headers=headers,
+        )
+
 
 type ClientFactory = Callable[..., ApiClient]
 
@@ -313,3 +344,55 @@ def tenants(make_client: ClientFactory, admin_engine: Engine) -> Tenants:
         assert user_id is not None
         add_member(admin_engine, workspace_a, user_id, role)
     return Tenants(workspace_a=workspace_a, workspace_b=workspace_b, **clients)
+
+
+# ------------------------------------------------------------------ archives and the worker
+
+
+def zip_bytes(entries: dict[str, bytes]) -> bytes:
+    """A small, deterministic ZIP archive (test data built in memory, never committed)."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in entries.items():
+            archive.writestr(zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0)), data)
+    return buffer.getvalue()
+
+
+SAMPLE_REPOSITORY = {
+    "repo/README.md": b"# Sample\n",
+    "repo/src/app.py": b"print('hello')\n",
+    "repo/src/util.py": b"def add(a, b):\n    return a + b\n",
+}
+
+
+@pytest.fixture
+def sample_zip() -> bytes:
+    return zip_bytes(SAMPLE_REPOSITORY)
+
+
+@pytest.fixture
+def worker_engine(database: ScratchDatabase) -> Iterator[Engine]:
+    engine = create_engine(database.worker_url, poolclass=NullPool)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def make_worker(
+    app: FastAPI, make_settings: SettingsFactory, worker_engine: Engine, database: ScratchDatabase
+) -> Callable[..., Any]:
+    """A worker connected as the worker role, sharing the app's blob store and scratch root."""
+    from codeatlas.email.sender import InMemoryEmailSender
+    from codeatlas.worker.runner import Worker
+
+    def factory(worker_id: str | None = None, **overrides: Any) -> Worker:
+        settings = make_settings(database_url=SecretStr(database.worker_url), **overrides)
+        return Worker(
+            settings,
+            worker_engine,
+            sender=InMemoryEmailSender(),
+            blobs=app.state.blobs,
+            worker_id=worker_id,
+        )
+
+    return factory

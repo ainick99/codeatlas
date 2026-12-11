@@ -92,6 +92,13 @@ def test_safe_production_settings_are_accepted() -> None:
         ({"smtp_starttls": False}, "smtp_starttls must be true"),
         ({"password_hash_memory_kib": 4096}, "below the OWASP minimum"),
         ({"password_hash_time_cost": 1}, "below the OWASP minimum"),
+        (
+            {
+                "password_breach_check": True,
+                "password_breach_check_url": "http://pwned.example/range/",
+            },
+            "password_breach_check_url must use https",
+        ),
     ],
 )
 def test_unsafe_production_settings_are_rejected(override: dict[str, object], message: str) -> None:

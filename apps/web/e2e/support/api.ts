@@ -15,9 +15,9 @@ export function uniqueEmail(label: string): string {
   return `e2e-${label}-${suffix}@example.test`;
 }
 
-export interface ApiResult {
+export interface ApiResult<Body = Record<string, unknown> | null> {
   status: number;
-  body: Record<string, unknown> | null;
+  body: Body;
 }
 
 interface ApiOptions {
@@ -29,13 +29,13 @@ interface ApiOptions {
  * Calls the API with fetch from inside the page, so the API sees what a real browser sends:
  * its cookies, its Origin header and its Fetch Metadata (Sec-Fetch-*) headers.
  */
-export async function callApi(
+export async function callApi<Body = Record<string, unknown> | null>(
   page: Page,
   method: string,
   path: string,
   { body, csrfToken }: ApiOptions = {},
-): Promise<ApiResult> {
-  return page.evaluate(
+): Promise<ApiResult<Body>> {
+  return page.evaluate<ApiResult<Body>, ApiOptions & { method: string; path: string }>(
     async (request) => {
       const headers: Record<string, string> = {};
       if (request.body !== undefined) headers["Content-Type"] = "application/json";
@@ -48,7 +48,7 @@ export async function callApi(
       const text = await response.text();
       return {
         status: response.status,
-        body: text ? (JSON.parse(text) as Record<string, unknown>) : null,
+        body: (text ? JSON.parse(text) : null) as Body,
       };
     },
     { method, path, body, csrfToken },
@@ -102,4 +102,28 @@ export async function emailedToken(
     )
     .toBe(true);
   return token;
+}
+
+/** Sends raw bytes from inside the page, as the upload form will (ADR-0010 intake). */
+export async function uploadArchive(
+  page: Page,
+  path: string,
+  archive: Uint8Array,
+  csrfToken: string,
+): Promise<ApiResult> {
+  return page.evaluate(
+    async (request) => {
+      const response = await fetch(request.path, {
+        method: "POST",
+        headers: { "Content-Type": "application/zip", "X-CSRF-Token": request.csrfToken },
+        body: new Uint8Array(request.bytes),
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: text ? (JSON.parse(text) as Record<string, unknown>) : null,
+      };
+    },
+    { path, csrfToken, bytes: Array.from(archive) },
+  );
 }

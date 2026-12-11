@@ -20,4 +20,15 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel } }],
+  // Caddy forwards pages to the Next.js server on port 3000. Start one for the run unless it's
+  // already up: the dev server locally, the production build in CI (built by an earlier step).
+  // The Compose stack (API, worker, PostgreSQL, Caddy) must be running either way.
+  webServer: {
+    command: process.env.CI
+      ? "pnpm exec next start --hostname 0.0.0.0 --port 3000"
+      : "pnpm exec next dev --hostname 127.0.0.1 --port 3000",
+    url: "http://127.0.0.1:3000",
+    reuseExistingServer: true,
+    timeout: 120_000,
+  },
 });

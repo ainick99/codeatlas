@@ -124,10 +124,9 @@ jobs:
       - run: docker compose --env-file .env -f infra/compose/compose.yaml up -d --build --wait
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @codeatlas/web build
-      - name: Start the web app where the edge proxy can reach it
-        # On Linux, host.docker.internal is the Docker bridge, so bind to all interfaces here.
-        run: pnpm --filter @codeatlas/web exec next start --hostname 0.0.0.0 --port 3000 &
       - run: pnpm --filter @codeatlas/web exec playwright install --with-deps chromium
+      # Playwright starts the built app (playwright.config.ts) on all interfaces: on Linux,
+      # host.docker.internal is the Docker bridge, which the edge proxy uses to reach it.
       - run: pnpm --filter @codeatlas/web test:e2e
       - if: failure()
         run: docker compose --env-file .env -f infra/compose/compose.yaml logs --no-color

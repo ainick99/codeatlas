@@ -1,7 +1,8 @@
 """CodeAtlas static analysis library.
 
-Milestone 2 ships the package skeleton only. The language-neutral model, the Python and
-JavaScript/TypeScript adapters and the sandbox entry point arrive in Milestone 5
+Milestone 4 adds safe archive reading (``archive``), the sandbox entry point (``sandbox``) and the
+versioned results file (``results``). The language-neutral model and the Python and
+JavaScript/TypeScript adapters arrive in Milestone 5
 (docs/architecture/decisions/0011-static-analysis-engine.md).
 
 This package must never import the backend, a web framework or a database driver; an

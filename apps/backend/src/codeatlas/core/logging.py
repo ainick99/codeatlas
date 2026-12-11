@@ -15,7 +15,20 @@ from codeatlas.core.config import Settings
 from codeatlas.core.request_context import job_id_var, request_id_var
 
 ALLOWED_EXTRA_FIELDS: Final = frozenset(
-    {"method", "path", "status", "duration_ms", "check", "attempt", "error_type"}
+    {
+        "method",
+        "path",
+        "status",
+        "duration_ms",
+        "check",
+        "attempt",
+        "error_type",
+        # Jobs (NFR-OBS-1): identifiers and outcomes only, never input content.
+        "org_id",
+        "kind",
+        "outcome",
+        "error_code",
+    }
 )
 
 
