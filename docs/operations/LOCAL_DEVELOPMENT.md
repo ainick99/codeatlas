@@ -35,9 +35,14 @@ uv sync
 pnpm infra:up
 ```
 
+`.env` holds local-only placeholder values (database role passwords, the CSRF key); they never
+leave your machine, and `.env` is ignored by Git. If you created `.env` before Milestone 3, copy it
+again from `.env.example`: the stack now needs the `CODEATLAS_DB_*_PASSWORD` and
+`CODEATLAS_CSRF_SECRET` variables.
+
 `pnpm infra:up` builds the backend image (`codeatlas-backend:dev`) the first time, then starts
-PostgreSQL, Mailpit, the API, the worker and Caddy, and waits until they're healthy. Check them
-with:
+PostgreSQL, runs the one-off `migrate` service, starts Mailpit, the API, the worker and Caddy, and
+waits until they're healthy. Check them with:
 
 ```powershell
 docker compose --env-file .env -f infra/compose/compose.yaml ps
@@ -60,10 +65,52 @@ through Caddy.
 | API (uvicorn) and worker | Containers, source bind-mounted at `/workspace` | Matches production and CI; required on machines with Smart App Control ([ADR-0016](../architecture/decisions/0016-backend-in-containers-for-development.md)) |
 | Python tests, import-linter, OpenAPI export, pip-audit | `backend-tools` container | Same reason |
 | Ruff and mypy | Natively, through uv | Fast; not affected by Smart App Control |
+| Database setup and migrations (`migrate`) | One-off container before the API and worker start | Creates the database roles, makes `codeatlas_owner` the database owner and upgrades the schema; running it again changes nothing |
 | PostgreSQL 18, Mailpit, Caddy | Containers | Infrastructure |
 
 The API reloads when Python files change (polling across the bind mount, so allow a second or
-two). Rebuild the image after changing Python dependencies: `pnpm infra:up` does it automatically.
+two); the worker doesn't, so restart it after changing code it runs
+(`docker compose --env-file .env -f infra/compose/compose.yaml restart worker`). Rebuild the image
+after changing Python dependencies: `pnpm infra:up` does it automatically.
+
+### Database roles
+
+| Role | Used by |
+|---|---|
+| `codeatlas` (`POSTGRES_USER`) | Superuser from the PostgreSQL image; used only by the `migrate` service and by the tests to create throwaway databases |
+| `codeatlas_owner` | Owns the database and runs migrations |
+| `codeatlas_app` | The API |
+| `codeatlas_worker` | The worker |
+
+None of the three CodeAtlas roles is a superuser or can bypass row-level security; each has only
+the privileges its process needs ([DATA_MODEL §3.5](../architecture/DATA_MODEL.md#35-database-roles-and-privileges)).
+
+### Migrations
+
+The `migrate` service applies migrations on every `pnpm infra:up`. To run Alembic commands by hand,
+use the same container:
+
+```powershell
+docker compose --env-file .env -f infra/compose/compose.yaml run --rm --no-deps migrate python -m codeatlas.db.migrate current
+```
+
+`upgrade [revision]`, `downgrade <revision>` and `check` (fails if the models and migrations
+differ) work the same way. New migrations are written with
+`python -m codeatlas.db.migrate revision -m "message"` against a scratch database, then reviewed as
+SQL before they're committed.
+
+### Email
+
+The worker sends verification and password-reset emails through Mailpit, which catches everything:
+open <http://localhost:8025> to read them. The links point to the configured public URL
+(`CODEATLAS_PUBLIC_BASE_URL`); the pages that consume them arrive with the dashboard in a later
+milestone.
+
+### Sign-up limit
+
+The local stack allows 100 sign-ups per IP address per hour instead of 10, because development and
+the end-to-end tests create many accounts from one address. Set
+`CODEATLAS_RATE_LIMIT_SIGNUP_PER_IP` in `.env` to change it.
 
 ## 4. Ports
 
@@ -83,16 +130,23 @@ All host ports bind to 127.0.0.1 and can be changed in `.env`.
 | Command | Runs |
 |---|---|
 | `pnpm lint:py` | `ruff format --check`, `ruff check`, `mypy` (strict) |
-| `pnpm test:py` | `lint-imports` and `pytest` in the backend container, against the Compose PostgreSQL |
+| `pnpm test:py` | `lint-imports` and `pytest` in the backend container; database tests create, migrate and drop their own throwaway database on the Compose PostgreSQL, so local data is untouched |
 | `pnpm check:web` | `prettier --check`, `eslint --max-warnings=0`, `tsc --noEmit`, `vitest run`, `next build` |
 | `pnpm check` | All three |
 | `pnpm openapi` | Regenerates `apps/web/openapi.json` and `apps/web/src/lib/api/schema.d.ts`; commit both |
 | `pnpm test:e2e` | Playwright against <http://localhost:8090>; needs the stack and `pnpm dev:web` running |
 
-Tests marked `db` need PostgreSQL; outside the container they're skipped unless
-`CODEATLAS_TEST_DATABASE_URL` is set.
+Tests marked `db` need PostgreSQL: `CODEATLAS_TEST_ADMIN_URL` (a superuser URL) and the three
+`CODEATLAS_DB_*_PASSWORD` variables, which the `backend-tools` container gets from `.env`. Without
+them the tests are skipped, except in CI (`CI` set), where they fail instead.
 
 ### End-to-end tests and browsers
+
+The end-to-end tests drive a real browser against the stack through Caddy: the session cookie,
+CSRF protection, a cross-site request (from `http://127.0.0.1:8090`, which is another site than
+`localhost`), and password reset and email verification through the worker and Mailpit's API.
+They need `pnpm infra:up` and `pnpm dev:web` running, and create uniquely named accounts in the
+local database each time.
 
 CI uses Playwright's bundled Chromium. Locally, either use an installed browser:
 
@@ -114,13 +168,18 @@ pnpm --filter @codeatlas/web exec playwright install chromium
 | `Bind for 127.0.0.1:… failed: port is already allocated` | Another program uses that port. Change the port variable in `.env` and run `pnpm infra:up` again. |
 | The page says "API unreachable" | Check `docker compose … ps` (the API must be healthy) and that you opened port 8090 (the edge), not 3000. |
 | `Cannot connect to the Docker daemon` | Start Docker Desktop. |
+| `pnpm infra:up` fails with `set CODEATLAS_DB_OWNER_PASSWORD in .env` (or another variable) | `.env` predates Milestone 3: copy `.env.example` to `.env` again. |
+| The API is unhealthy and `/api/readyz` reports `migrations: SchemaOutOfDateError` | The database is behind the code: run `pnpm infra:up`, which runs the `migrate` service. |
+| Sign-up answers `429` locally | The sign-up limit for your address is used up for this hour; raise `CODEATLAS_RATE_LIMIT_SIGNUP_PER_IP` in `.env` or wait. |
+| Sign-in answers `429` with `sign_in_locked` | 100 consecutive failed sign-ins for that address: reset the password (the email arrives in Mailpit). Shorter waits (`rate_limited`) end after the `Retry-After` seconds. |
 | `pnpm install` reports an unmet `eslint` peer | Expected: `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react` declare peers only up to ESLint 9, while Next.js documents ESLint 10 support for `eslint-config-next` 16.4+. Linting runs cleanly. |
 | pnpm refuses a just-published version | pnpm 12 waits one day (`minimumReleaseAge`) before installing new releases; this is deliberate. |
 | `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS` | A new dependency wants to run an install script. Review it, then allow it explicitly under `allowBuilds` in `pnpm-workspace.yaml`. |
 
 ### Reset the local database
 
-This deletes all local data in the Compose PostgreSQL volume:
+This deletes all local data in the Compose PostgreSQL volume; the next `pnpm infra:up` creates
+the roles and schema again:
 
 ```powershell
 docker compose --env-file .env -f infra/compose/compose.yaml down --volumes

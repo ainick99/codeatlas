@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft for owner review (Milestone 1); tables are created in Milestones 3–8 |
+| **Status** | Identity and tenancy tables implemented in Milestone 3 (migration `0001`); the other tables are the plan for Milestones 4–8 |
 | **Date** | 2026-12-11 |
 | **Related** | [System design](SYSTEM_DESIGN.md) · [Threat model](THREAT_MODEL.md) · [ADR-0008 tenant isolation](decisions/0008-tenant-isolation-rls.md) |
 
@@ -172,7 +172,7 @@ erDiagram
 | Category | Tables | Isolation mechanism |
 |---|---|---|
 | **Global, user-owned** | `users`, `user_sessions`, `password_reset_tokens`, `email_verification_tokens`, `security_events`, `email_outbox` | Accessed only by `identity` code paths keyed by the authenticated user ID or a token hash; never listed across users |
-| **Global, system** | `rate_limit_buckets`, Alembic version table | No user-facing reads |
+| **Global, system** | `rate_limit_buckets`, `sign_in_failures`, Alembic version table | No user-facing reads |
 | **Tenant root** | `organizations` | RLS: visible when it is the current workspace or the current user is a member |
 | **Tenant-owned** | `memberships`, `projects`, `source_uploads`, `jobs`, `analysis_snapshots`, `snapshot_directories`, `snapshot_files`, `symbols`, `dependency_edges`, `symbol_references`, `diagnostics`, `documents`, `blobs`, `ai_settings`, `ai_requests`, `audit_events`; later `invitations`, `usage_counters`, GitHub tables | `organization_id NOT NULL`, composite foreign keys, RLS enabled **and forced** |
 
@@ -188,35 +188,51 @@ erDiagram
 4. The application roles (`codeatlas_app`, `codeatlas_worker`) don't own the tables and don't have
    `BYPASSRLS`; `FORCE ROW LEVEL SECURITY` also covers the owner role used for migrations.
 
-Policy sketch (exact SQL is written and tested in Milestone 3):
+The context functions and policies as implemented in migration `0001`
+(`apps/backend/src/codeatlas/db/migrations/versions/0001_identity_and_tenancy.py`):
 
 ```sql
-CREATE FUNCTION app_org_id() RETURNS uuid LANGUAGE sql STABLE
-AS $$ SELECT nullif(current_setting('app.org_id', true), '')::uuid $$;
+-- NULL when unset, so every comparison below is false: no context means no rows (fail closed).
+CREATE FUNCTION app_user_id() RETURNS uuid LANGUAGE sql STABLE PARALLEL SAFE
+AS $$ SELECT nullif(pg_catalog.current_setting('app.user_id', true), '')::uuid $$;
+CREATE FUNCTION app_org_id() RETURNS uuid LANGUAGE sql STABLE PARALLEL SAFE
+AS $$ SELECT nullif(pg_catalog.current_setting('app.org_id', true), '')::uuid $$;
 
-CREATE FUNCTION app_user_id() RETURNS uuid LANGUAGE sql STABLE
-AS $$ SELECT nullif(current_setting('app.user_id', true), '')::uuid $$;
+-- organizations, memberships and audit_events: ENABLE and FORCE ROW LEVEL SECURITY, then one
+-- policy per command. Reads may also use the user context; writes need the workspace context.
+CREATE POLICY organizations_select ON organizations FOR SELECT USING (
+    id = app_org_id()
+    OR EXISTS (SELECT 1 FROM memberships AS m
+               WHERE m.organization_id = organizations.id AND m.user_id = app_user_id()));
+CREATE POLICY organizations_insert ON organizations FOR INSERT WITH CHECK (id = app_org_id());
+CREATE POLICY organizations_update ON organizations FOR UPDATE
+    USING (id = app_org_id()) WITH CHECK (id = app_org_id());
+CREATE POLICY organizations_delete ON organizations FOR DELETE USING (id = app_org_id());
 
-ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE projects FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON projects
-    USING (organization_id = app_org_id())
-    WITH CHECK (organization_id = app_org_id());
+CREATE POLICY memberships_select ON memberships FOR SELECT
+    USING (organization_id = app_org_id() OR user_id = app_user_id());
+-- memberships_insert, _update and _delete: organization_id = app_org_id()
 
--- Memberships: a user can list their own memberships across workspaces.
-CREATE POLICY membership_visibility ON memberships
-    USING (organization_id = app_org_id() OR user_id = app_user_id())
-    WITH CHECK (organization_id = app_org_id());
+CREATE POLICY audit_events_select ON audit_events FOR SELECT
+    USING (organization_id = app_org_id());
+CREATE POLICY audit_events_insert ON audit_events FOR INSERT
+    WITH CHECK (organization_id = app_org_id());   -- no UPDATE or DELETE policy, and no grant
+```
 
--- Jobs: the worker role claims across workspaces; the API role stays scoped.
+The user context (`app.user_id`) is set for every authenticated request, so a user can list their
+own workspaces; the workspace context (`app.org_id`) is set only after the membership check of a
+workspace route. Creating a workspace sets the new workspace's ID as context before inserting it.
+
+Planned for jobs (Milestone 4): the worker claims across workspaces with a policy limited to the
+worker role, then processes each job in transactions whose `app.org_id` is the job's
+`organization_id`, so every other table stays scoped:
+
+```sql
 CREATE POLICY tenant_isolation ON jobs TO codeatlas_app
     USING (organization_id = app_org_id()) WITH CHECK (organization_id = app_org_id());
 CREATE POLICY worker_claim ON jobs TO codeatlas_worker
     USING (true) WITH CHECK (true);
 ```
-
-The worker claims a job with the cross-workspace policy, then processes it in transactions whose
-`app.org_id` is the job's `organization_id`, so every other table stays scoped.
 
 ### 3.3 Composite foreign keys
 
@@ -234,11 +250,39 @@ documents to snapshots.
 
 ### 3.4 Automated checks
 
-- A schema test lists every table with an `organization_id` column and fails unless RLS is enabled
-  and forced and at least one policy exists.
-- DB-level tests run as `codeatlas_app` and assert that rows of another workspace are invisible and
-  that inserts with a foreign `organization_id` fail.
-- API-level tests cover every workspace-scoped route (see PRD AC-2).
+Implemented in Milestone 3 (`apps/backend/tests/`):
+
+- `test_schema.py` lists every table with an `organization_id` column and fails unless RLS is
+  enabled and forced and at least one policy exists; it also checks that the models match the
+  migrations, that no application role is a superuser or has `BYPASSRLS`, the exact grants of
+  each role (§3.5), and that the migration rolls back and reapplies cleanly.
+- `test_tenant_isolation.py` connects as `codeatlas_app` and asserts that without a context no
+  tenant rows are visible, that a workspace context shows only that workspace, that updates and
+  deletes of another workspace's rows affect nothing, that inserts with a foreign
+  `organization_id` fail, that audit events can't be updated, and that the last-owner trigger
+  rejects a commit that leaves a workspace without an owner.
+- The same file reads every workspace-scoped route from the OpenAPI document, fails if a route has
+  no isolation case, and checks that an outsider gets `404` on each (PRD AC-2).
+
+### 3.5 Database roles and privileges
+
+| Role | Used by | Attributes | Privileges |
+|---|---|---|---|
+| `codeatlas_owner` | Migrations (the `migrate` service) | Login, no superuser, no `BYPASSRLS` | Owns the database, schema objects and tables; `FORCE ROW LEVEL SECURITY` applies to it too |
+| `codeatlas_app` | API | Login, no superuser, no `BYPASSRLS` | `users`, `user_sessions`, `rate_limit_buckets`, `organizations`: `SELECT, INSERT, UPDATE` · `memberships`, `sign_in_failures`: also `DELETE` · reset and verification tokens: `SELECT, UPDATE` · `email_outbox`, `security_events`, `audit_events`: `SELECT, INSERT` |
+| `codeatlas_worker` | Worker | Login, no superuser, no `BYPASSRLS` | `users`: `SELECT` · `email_outbox`: `SELECT, UPDATE` · reset and verification tokens: `SELECT, INSERT, UPDATE` |
+
+Both application roles can read `alembic_version` (for the readiness check), connect and create
+temporary tables, and nothing else: they can't create objects in the schema, and `PUBLIC` has no
+privileges on the database. `SELECT` accompanies `INSERT` because the ORM reads server defaults
+back with `RETURNING`. Privileges follow what each process does in the current milestone; a
+migration grants more together with the feature that needs it (for example `DELETE` for the
+retention jobs, or the project tables for the worker in Milestone 4), and the grant test has to
+change with it.
+
+Locally, the PostgreSQL superuser from the container image is used only by the one-off `migrate`
+service, which creates the three roles, makes `codeatlas_owner` the database owner and runs the
+migrations, and by the test suite to create a throwaway database per run.
 
 ## 4. Entity catalog
 
@@ -251,8 +295,9 @@ documents to snapshots.
 | `password_reset_tokens` | `id`, `user_id`, `token_hash`, `created_at`, `expires_at` (30 min), `used_at` | Single use; creating a new token invalidates older unused ones |
 | `email_verification_tokens` | `id`, `user_id`, `email_normalized`, `token_hash`, `expires_at` (24 h), `used_at` | Bound to the email address being verified |
 | `security_events` | `id`, `user_id` (nullable for unknown accounts), `event_type`, `ip_address`, `user_agent`, `request_id`, `created_at` | Sign-in success and failure, resets, password changes, session revocations; 90-day retention |
-| `email_outbox` | `id`, `user_id`, `kind`, `status`, `attempts`, `run_after`, `locked_until`, `last_error_code`, `created_at`, `sent_at` | Holds no tokens: the worker creates the reset or verification token while sending, so raw tokens exist only in memory and in the email |
-| `rate_limit_buckets` | `key` (purpose plus hashed identifier), `window_start`, `count`, `blocked_until` | Upserted atomically; keys contain hashes, not raw emails or IPs |
+| `email_outbox` | `id`, `user_id`, `kind` (`password_reset`, `email_verification`), `status` (`pending`, `sent`, `skipped`, `failed`), `attempts`, `run_after`, `last_error_code`, `created_at`, `sent_at` | Holds no tokens: the worker creates the reset or verification token while sending, so raw tokens exist only in memory and in the email. The worker claims one row per transaction with `FOR UPDATE SKIP LOCKED`; failed deliveries are retried after 30 s, 2 min, 8 min and 30 min, and marked `failed` after 5 attempts. Emails for disabled users, and verification emails for verified addresses, are `skipped` |
+| `rate_limit_buckets` | `key` (purpose plus SHA-256 of the identifier), `window_start`, `count` | Fixed windows; one atomic upsert per attempt; keys contain hashes, not raw emails or IPs |
+| `sign_in_failures` | `account_key` (SHA-256 of the normalized email), `consecutive_failures`, `last_failure_at` | Progressive delays ([ADR-0009](decisions/0009-authentication-sessions-csrf.md)): from the fifth consecutive failure the next attempt waits 30 s, doubling up to 15 min; at 100 (the NIST SP 800-63B ceiling) sign-in is locked until a password reset. Keyed by address whether or not it has an account, so delays reveal nothing; deleted on a successful sign-in, password change or reset |
 
 The CSRF token is not stored: it is an HMAC of the session ID under a server key ([ADR-0009](decisions/0009-authentication-sessions-csrf.md)).
 
@@ -299,7 +344,7 @@ marks the snapshot ready.
 
 | Table | Key columns | Constraints and notes |
 |---|---|---|
-| `audit_events` | `id`, `organization_id`, `actor_user_id` (nullable for system actions), `action` (for example `project.created`, `upload.rejected`, `member.role_changed`, `ai.enabled`), `target_type`, `target_id`, `project_id` (nullable, for the activity feed), `metadata` (bounded jsonb, no secrets, no source text), `request_id`, `created_at` | Append-only: application roles have `INSERT` and `SELECT` only; retention purge runs through a separate maintenance path |
+| `audit_events` | `id`, `organization_id`, `actor_user_id` (nullable for system actions), `action` (for example `project.created`, `upload.rejected`, `member.role_changed`, `ai.enabled`), `target_type`, `target_id`, `project_id` (nullable, for the activity feed), `metadata` (bounded jsonb, no secrets, no source text), `request_id`, `created_at` | Append-only: application roles have `INSERT` and `SELECT` only; retention purge runs through a separate maintenance path. Milestone 3 records `workspace.created`, `workspace.renamed`, `member.role_changed`, `member.removed` and `member.left`; the foreign key on `project_id` arrives with the `projects` table |
 
 ### 4.7 Later milestones
 
@@ -367,6 +412,7 @@ These are estimates to be replaced by measurements in Milestone 12.
 | Sessions | Rows deleted 30 days after expiry or revocation | `prune_retention` |
 | Reset and verification tokens | Deleted 7 days after expiry or use | `prune_retention` |
 | Rate-limit buckets | Deleted after their window | `prune_retention` |
+| Failed sign-in counters | Deleted on a successful sign-in, password change or reset; a rule for stale rows comes with the retention jobs | Application, then `prune_retention` |
 | Security events | 90 days | `prune_retention` |
 | Audit events | 365 days | Maintenance purge |
 | AI usage records | 90 days | `prune_retention` |
@@ -375,10 +421,21 @@ These are estimates to be replaced by measurements in Milestone 12.
 
 ## 9. Migrations
 
-- Alembic with a linear history; every migration is reviewed as SQL before it is applied.
-- Migrations run as `codeatlas_owner`; the application roles can't run DDL.
-- A helper creates the RLS policy, the `organization_id` index and the composite foreign key for
-  each new tenant-owned table, so new tables can't skip them; the schema test in §3.4 backs this up.
+- Alembic with a linear history (`apps/backend/src/codeatlas/db/migrations/`), driven from code by
+  `codeatlas.db.migrate`; every migration is reviewed as SQL before it is applied.
+- A committed migration is never edited: fixes go into a new migration. (`0001` was revised
+  before its first commit; a local database built from an earlier draft has to be recreated.)
+- Migrations run as `codeatlas_owner`; the application roles can't run DDL. The `migrate` service
+  of the local stack runs `python -m codeatlas.db.setup` before the API and worker start: it
+  creates or updates the roles, creates the database if it's missing (working from the
+  `postgres` maintenance database), makes `codeatlas_owner` its owner and upgrades to head.
+  Running it again changes nothing.
+- Hand-written SQL (functions, policies, triggers, grants) lives in the migration next to the
+  generated table definitions, and the downgrade removes it in dependency order; a test applies,
+  rolls back and reapplies every migration on a throwaway database.
+- From Milestone 4, a helper creates the RLS policy, the `organization_id` index and the composite
+  foreign key for each new tenant-owned table, so new tables can't skip them; the schema test in
+  §3.4 backs this up. Migration `0001` writes the policies of its three tables by hand.
 - Production changes follow expand-and-contract so the previous release keeps working during a
   deployment; rollback strategy is documented in Milestone 13.
 

@@ -7,11 +7,17 @@ from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from codeatlas import __version__
-from codeatlas.api.errors import install_error_handlers
+from codeatlas.api.errors import document_error_responses, install_error_handlers
 from codeatlas.api.middleware import RequestContextMiddleware
-from codeatlas.api.routes import health
+from codeatlas.api.routes import account, auth, health, workspaces
 from codeatlas.core.config import Settings, get_settings
 from codeatlas.db.engine import create_db_engine
+from codeatlas.db.migrate import head_revision
+from codeatlas.db.session import create_session_factory
+from codeatlas.identity.events import SecurityEventRecorder
+from codeatlas.identity.passwords import PasswordHasher
+from codeatlas.identity.rate_limit import RateLimiter
+from codeatlas.identity.service import IdentityDeps
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -33,9 +39,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.engine = engine
+    app.state.session_factory = create_session_factory(engine)
+    app.state.identity = IdentityDeps(
+        settings=settings,
+        hasher=PasswordHasher.from_settings(settings),
+        rate_limiter=RateLimiter(engine),
+        events=SecurityEventRecorder(engine),
+    )
+    app.state.expected_schema_revision = head_revision()
 
     install_error_handlers(app)
-    app.include_router(health.router)
+    for module in (health, auth, account, workspaces):
+        app.include_router(module.router)
+    document_error_responses(app)
 
     # Middleware added last runs first: request context wraps everything, including host checks.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.trusted_hosts))

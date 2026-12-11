@@ -38,7 +38,13 @@ jobs:
           --health-timeout 3s
           --health-retries 20
     env:
-      CODEATLAS_TEST_DATABASE_URL: postgresql+psycopg://codeatlas:ci-only-password@localhost:5432/codeatlas
+      # The tests connect as the superuser of this throwaway service container, create the
+      # CodeAtlas roles with these passwords and migrate a scratch database per run. CI-only
+      # values for an ephemeral container, not secrets.
+      CODEATLAS_TEST_ADMIN_URL: postgresql+psycopg://codeatlas:ci-only-password@localhost:5432/codeatlas
+      CODEATLAS_DB_OWNER_PASSWORD: ci-only-owner-password
+      CODEATLAS_DB_APP_PASSWORD: ci-only-app-password
+      CODEATLAS_DB_WORKER_PASSWORD: ci-only-worker-password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

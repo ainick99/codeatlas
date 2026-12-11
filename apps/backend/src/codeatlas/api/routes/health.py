@@ -10,11 +10,20 @@ from pydantic import BaseModel
 from sqlalchemy import Engine
 
 from codeatlas import __version__
-from codeatlas.db.engine import ping_database
+from codeatlas.db.engine import ping_database, schema_revision
 
 logger = logging.getLogger("codeatlas.api.health")
 
 router = APIRouter(prefix="/api", tags=["operations"])
+
+
+class SchemaOutOfDateError(RuntimeError):
+    """The database isn't at the migration revision this code expects."""
+
+
+def _check_schema(engine: Engine, expected: str) -> None:
+    if schema_revision(engine) != expected:
+        raise SchemaOutOfDateError
 
 
 class HealthResponse(BaseModel):
@@ -65,7 +74,11 @@ def healthz() -> HealthResponse:
 )
 def readyz(request: Request, response: Response) -> ReadinessResponse:
     engine = cast(Engine, request.app.state.engine)
-    checks = [_run_check("database", lambda: ping_database(engine))]
+    expected = cast(str, request.app.state.expected_schema_revision)
+    checks = [
+        _run_check("database", lambda: ping_database(engine)),
+        _run_check("migrations", lambda: _check_schema(engine, expected)),
+    ]
     ready = all(check.status == "ok" for check in checks)
     if not ready:
         response.status_code = 503

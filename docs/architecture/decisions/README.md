@@ -1,7 +1,8 @@
 # Architecture decision records
 
-Format and rules: [ADR-0001](0001-record-architecture-decisions.md). All records below were proposed
-in Milestone 1 and **accepted by the owner on 2026-12-11**.
+Format and rules: [ADR-0001](0001-record-architecture-decisions.md). ADRs 0001–0015 were proposed
+in Milestone 1, ADR-0016 in Milestone 2 and ADR-0017 in Milestone 3; all were **accepted by the
+owner on 2026-12-11**.
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -20,4 +21,5 @@ in Milestone 1 and **accepted by the owner on 2026-12-11**.
 | [0013](0013-graph-visualization.md) | Cytoscape.js plus an accessible list view | Accepted |
 | [0014](0014-optional-ai-layer.md) | Optional AI behind a provider interface, off by default, citations validated | Accepted |
 | [0015](0015-quality-gates-ci.md) | Quality gates and CI design | Accepted |
-| [0016](0016-backend-in-containers-for-development.md) | Python backend runs in Linux containers during development (Smart App Control blocks its native extensions on the dev machine) | Proposed — Milestone 2, supersedes the development topology in ADR-0005 |
+| [0016](0016-backend-in-containers-for-development.md) | Python backend runs in Linux containers during development (Smart App Control blocks its native extensions on the dev machine) | Accepted (2026-12-11) — supersedes the development topology in ADR-0005 |
+| [0017](0017-password-blocklist.md) | Compromised-password check: local list and patterns always, Pwned Passwords range API behind a setting | Accepted (2026-12-11) — refines the blocklist in ADR-0009; implemented in Milestone 4 |

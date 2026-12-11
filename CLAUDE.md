@@ -23,10 +23,14 @@
 
 ## Commands
 
-- `pnpm infra:up` / `pnpm infra:down`: Compose stack (PostgreSQL, Mailpit, API, worker, Caddy).
+- `pnpm infra:up` / `pnpm infra:down`: Compose stack (PostgreSQL, Mailpit, API, worker, Caddy);
+  `up` first runs the one-off `migrate` service (database roles + Alembic migrations). Mailpit UI:
+  http://localhost:8025.
 - `pnpm dev:web`: Next.js on 127.0.0.1:3000; open the app through Caddy at http://localhost:8090.
 - `pnpm lint:py` (Ruff, mypy, native) · `pnpm test:py` (import-linter + pytest in the container) ·
-  `pnpm check:web` · `pnpm check` (everything) · `pnpm openapi` (regenerate API contract + TS types).
+  `pnpm check:web` · `pnpm check` (everything) · `pnpm openapi` (regenerate API contract + TS types) ·
+  `pnpm test:e2e` (needs the stack and `pnpm dev:web`).
+- Database tests create and drop their own throwaway database; never point them at real data.
 - Details: `docs/operations/LOCAL_DEVELOPMENT.md`.
 
 ## Environment notes (Windows host)

@@ -22,12 +22,96 @@ doesn't depend on the environment) and regenerates `apps/web/src/lib/api/schema.
 openapi-typescript. The web app calls the API through `openapi-fetch` with those types. CI's
 `api-contract` job regenerates both files and fails if the committed copies differ.
 
-## Endpoints (Milestone 2)
+## Sessions and CSRF
 
-| Method and path | Purpose | Responses |
+The API is served on the same origin as the web app ([ADR-0005](../architecture/decisions/0005-same-origin-edge-proxy.md)),
+and browsers authenticate with a cookie ([ADR-0009](../architecture/decisions/0009-authentication-sessions-csrf.md)):
+
+1. `POST /api/v1/auth/signup` or `POST /api/v1/auth/login` sets the session cookie
+   (`__Host-codeatlas_session`: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`) and returns a
+   `SessionOut` body with the user, the session's absolute expiry and a `csrf_token`.
+   `GET /api/v1/auth/session` returns the same body for an existing session, so a reloaded page
+   can recover the token. Scripts never see the session token itself.
+2. Every `POST`, `PATCH`, `PUT` and `DELETE` made with a session must send the token in the
+   `X-CSRF-Token` header, or it fails with `403 csrf_token_invalid`.
+3. Unsafe requests must also come from the app's own origin: `Sec-Fetch-Site: same-origin`, or,
+   from browsers that don't send Fetch Metadata, an `Origin` equal to the public URL. Anything else
+   fails with `403 cross_site_request`, including sign-up and sign-in (login CSRF).
+
+Sessions expire after 72 hours without use or 14 days after sign-in, whichever comes first.
+Changing the password signs out every other session; resetting it signs out all of them.
+
+## Endpoints (Milestone 3)
+
+| Method and path | Purpose | Success |
 |---|---|---|
 | `GET /api/healthz` | Liveness: the process is up | `200 {"status": "ok", "version": "…"}` |
-| `GET /api/readyz` | Readiness: dependencies reachable (PostgreSQL) | `200` ready or `503` not ready, with one entry per check; failures expose only the error type |
+| `GET /api/readyz` | Readiness: PostgreSQL reachable and the schema at the expected migration | `200` ready or `503` not ready, one entry per check; failures expose only the error type |
+| `POST /api/v1/auth/signup` | Create an account, its personal workspace and a session; queues the verification email | `201 SessionOut` |
+| `POST /api/v1/auth/login` | Start a session | `200 SessionOut` |
+| `POST /api/v1/auth/logout` | End the current session and clear the cookie | `204` |
+| `GET /api/v1/auth/session` | The current session, with a CSRF token | `200 SessionOut` |
+| `POST /api/v1/auth/password/forgot` | Queue a reset email; the same answer whether or not the address has an account | `202` |
+| `POST /api/v1/auth/password/reset` | Set a new password with the emailed token; signs out every session | `204` |
+| `POST /api/v1/auth/email/verify` | Confirm the email address with the emailed token | `204` |
+| `GET /api/v1/me` | The signed-in user | `200 UserOut` |
+| `PATCH /api/v1/me` | Change the display name | `200 UserOut` |
+| `POST /api/v1/me/password` | Change the password (needs the current one); signs out other sessions | `204` |
+| `POST /api/v1/me/email/verification` | Send the verification email again | `202` |
+| `GET /api/v1/me/sessions` | The user's active sessions, the current one marked | `200 SessionInfoOut[]` |
+| `DELETE /api/v1/me/sessions/{session_id}` | Revoke one of the user's sessions | `204` |
+| `GET /api/v1/orgs` | Workspaces the user belongs to, with the user's role | `200 WorkspaceOut[]` |
+| `POST /api/v1/orgs` | Create a workspace; the creator becomes its owner | `201 WorkspaceOut` |
+| `GET /api/v1/orgs/{workspace_id}` | One workspace (members only) | `200 WorkspaceOut` |
+| `PATCH /api/v1/orgs/{workspace_id}` | Rename a workspace (owners) | `200 WorkspaceOut` |
+| `GET /api/v1/orgs/{workspace_id}/members` | Members with their roles (members only) | `200 MemberOut[]` |
+| `PATCH /api/v1/orgs/{workspace_id}/members/{user_id}` | Change a member's role (admins; owners for anything involving the owner role) | `200 MemberOut` |
+| `DELETE /api/v1/orgs/{workspace_id}/members/{user_id}` | Remove a member (admins; owners for owners), or leave the workspace | `204` |
+
+Request bodies reject unknown fields. The OpenAPI document lists the error statuses each route can
+return. A workspace the user doesn't belong to answers `404`, exactly like one that doesn't exist.
+
+### Roles
+
+| Permission | Viewer | Member | Admin | Owner |
+|---|---|---|---|---|
+| See the workspace and its members | ✓ | ✓ | ✓ | ✓ |
+| Read projects (Milestone 4) | ✓ | ✓ | ✓ | ✓ |
+| Create and change projects (Milestone 4) | | ✓ | ✓ | ✓ |
+| Manage members, delete projects, read the audit log | | | ✓ | ✓ |
+| Rename the workspace, manage owners, manage AI settings | | | | ✓ |
+
+A workspace always keeps at least one owner (`409 last_owner`).
+
+## Errors
 
 Errors use RFC 9457 problem details (`application/problem+json`) with a stable `code` and the
-`request_id`, which is also returned in the `X-Request-ID` header.
+`request_id`, which is also returned in the `X-Request-ID` header. Validation errors add an
+`errors` list with the location, message and type of each problem, never the submitted value.
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | `invalid_token` | The reset or verification link is invalid, used or expired |
+| 401 | `unauthenticated` | No valid session (missing, unknown, expired or revoked) |
+| 401 | `invalid_credentials` | Wrong email or password at sign-in |
+| 403 | `csrf_token_invalid` | Missing or wrong `X-CSRF-Token` |
+| 403 | `cross_site_request` | An unsafe request from another site |
+| 403 | `forbidden` | The user's role doesn't allow the action |
+| 404 | `not_found` | Unknown resource, or one the user can't see |
+| 409 | `email_taken`, `last_owner` | Conflicts with the current state |
+| 422 | `validation_error`, `weak_password`, `incorrect_password` | Invalid input; `weak_password` lists the policy problems, `incorrect_password` means the current password was wrong |
+| 429 | `rate_limited` | Too many attempts; `Retry-After` gives the seconds to wait |
+| 429 | `sign_in_locked` | 100 consecutive failed sign-ins for the address: only a password reset unlocks it (no `Retry-After`) |
+
+### Rate limits
+
+| Action | Limit |
+|---|---|
+| Sign-in | 10 per account and 50 per IP address, per 15 minutes |
+| Consecutive failed sign-ins (wrong current passwords count too) | From the fifth, the next attempt waits 30 seconds, doubling up to 15 minutes; after 100, sign-in is locked until the password is reset. The same for addresses without an account |
+| Password change | 10 per user per 15 minutes |
+| Sign-up | 10 per IP address per hour (100 in the local Compose stack) |
+| Reset emails | 3 per address (known or not) and 20 per IP address, per hour |
+| Resending the verification email | 3 per user per hour |
+| Redeeming reset and verification links | 20 per IP address per hour, shared by both |
+| Workspace creation | 20 per user per hour |

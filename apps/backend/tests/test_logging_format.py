@@ -22,7 +22,7 @@ def test_json_lines_include_request_id_and_allowed_fields_only() -> None:
             status=200,
             path="/api/healthz",
             body="SECRET BODY",
-            password="hunter2",  # noqa: S106 - fake value; the test proves it is dropped
+            password="hunter2",  # fake value; must be dropped
         )
     finally:
         request_id_var.reset(token)
@@ -39,7 +39,7 @@ def test_json_lines_include_request_id_and_allowed_fields_only() -> None:
 
 
 def test_console_lines_are_readable_and_filtered() -> None:
-    record = _record(status=503, token="abc")  # noqa: S106 - fake value; must be dropped
+    record = _record(status=503, token="abc")  # fake value; must be dropped
     line = ConsoleFormatter().format(record)
 
     assert "hello world" in line

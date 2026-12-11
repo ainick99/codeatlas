@@ -1,6 +1,10 @@
 # Local development stack. Run from the repository root:
 #   docker compose --env-file .env -f infra/compose/compose.yaml up -d --build --wait
 # (or `pnpm infra:up`). Host ports bind to 127.0.0.1 only and can be changed in .env.
+#
+# Database roles (DATA_MODEL §3): POSTGRES_USER is the local superuser and is used only by the
+# one-off "migrate" service; the API connects as codeatlas_app and the worker as
+# codeatlas_worker, so row-level security always applies to them.
 name: codeatlas
 
 x-backend: &backend
@@ -14,8 +18,8 @@ x-backend: &backend
   volumes:
     - ../..:/workspace
   depends_on:
-    postgres:
-      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
   restart: unless-stopped
 
 services:
@@ -38,20 +42,41 @@ services:
     restart: unless-stopped
 
   mailpit:
-    # Catches all development email (password resets from Milestone 3). UI on port 8025.
+    # Catches all development email (password resets, verification). UI on port 8025.
     image: axllent/mailpit:v1.34.1
     ports:
       - "127.0.0.1:${CODEATLAS_MAILPIT_UI_PORT:-8025}:8025"
       - "127.0.0.1:${CODEATLAS_MAILPIT_SMTP_PORT:-1025}:1025"
     restart: unless-stopped
 
+  # Creates the roles and the database if needed, then applies migrations; runs before api/worker.
+  migrate:
+    <<: *backend
+    command: ["python", "-m", "codeatlas.db.setup"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      CODEATLAS_DB_ADMIN_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_MIGRATION_DATABASE_URL: postgresql+psycopg://codeatlas_owner:${CODEATLAS_DB_OWNER_PASSWORD:?set CODEATLAS_DB_OWNER_PASSWORD in .env}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_APP_DATABASE_URL: postgresql+psycopg://codeatlas_app:${CODEATLAS_DB_APP_PASSWORD:?set CODEATLAS_DB_APP_PASSWORD in .env}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_WORKER_DATABASE_URL: postgresql+psycopg://codeatlas_worker:${CODEATLAS_DB_WORKER_PASSWORD:?set CODEATLAS_DB_WORKER_PASSWORD in .env}@postgres:5432/${POSTGRES_DB}
+
   api:
     <<: *backend
     command: ["python", "-m", "codeatlas.api"]
     environment:
-      CODEATLAS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_DATABASE_URL: postgresql+psycopg://codeatlas_app:${CODEATLAS_DB_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       CODEATLAS_API_HOST: 0.0.0.0
       CODEATLAS_API_PORT: "8000"
+      # Only Caddy (on the Compose network) and the 127.0.0.1-bound debug port reach the API.
+      CODEATLAS_FORWARDED_ALLOW_IPS: "*"
+      CODEATLAS_SMTP_HOST: mailpit
+      CODEATLAS_SMTP_PORT: "1025"
+      # Local stack only: development and the end-to-end tests sign up many accounts from one
+      # address. The default everywhere else is 10 per hour (codeatlas.core.config).
+      CODEATLAS_RATE_LIMIT_SIGNUP_PER_IP: ${CODEATLAS_RATE_LIMIT_SIGNUP_PER_IP:-100}
     ports:
       - "127.0.0.1:${CODEATLAS_API_DEBUG_PORT:-8100}:8000"
     healthcheck:
@@ -68,7 +93,9 @@ services:
     <<: *backend
     command: ["python", "-m", "codeatlas.worker"]
     environment:
-      CODEATLAS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_DATABASE_URL: postgresql+psycopg://codeatlas_worker:${CODEATLAS_DB_WORKER_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_SMTP_HOST: mailpit
+      CODEATLAS_SMTP_PORT: "1025"
     healthcheck:
       test: ["CMD", "python", "-m", "codeatlas.worker", "--check"]
       interval: 30s
@@ -76,13 +103,17 @@ services:
       retries: 3
 
   # One-off Python tooling: `docker compose ... run --rm backend-tools <command>`.
+  # Database tests create (and drop) their own throwaway database through the admin URL.
   backend-tools:
     <<: *backend
     profiles: ["tools"]
     restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
-      CODEATLAS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      CODEATLAS_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_TEST_ADMIN_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CODEATLAS_DATABASE_URL: postgresql+psycopg://codeatlas_app:${CODEATLAS_DB_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
     command: ["python", "-m", "pytest"]
 
   caddy:

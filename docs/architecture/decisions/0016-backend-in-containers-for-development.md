@@ -1,7 +1,7 @@
 # ADR-0016: Run the Python backend in Linux containers during development
 
-- **Status:** Proposed — needs owner approval (Milestone 2). Supersedes the development topology
-  in [ADR-0005](0005-same-origin-edge-proxy.md).
+- **Status:** Accepted — approved by the owner on 2026-12-11 (proposed in Milestone 2).
+  Supersedes the development topology in [ADR-0005](0005-same-origin-edge-proxy.md).
 - **Date:** 2026-12-11
 
 ## Context

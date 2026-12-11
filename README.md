@@ -3,9 +3,9 @@
 Turn an unfamiliar repository into an explorable, searchable map, built from static evidence and
 never by running the code.
 
-> **Status: Milestone 2 of 15 — repository foundation.** There are no product features yet.
-> Sign-in, workspaces, ZIP ingestion, analysis, the dependency graph and the product UI arrive in
-> later milestones. Progress, decisions and verification evidence are tracked in
+> **Status: Milestone 3 of 15 — accounts, workspaces and tenant isolation (API only).** There is
+> no product UI yet. ZIP ingestion, analysis, the dependency graph and the dashboard arrive in later
+> milestones. Progress, decisions and verification evidence are tracked in
 > [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md).
 
 ## What the product will do
@@ -19,14 +19,16 @@ Details: [product requirements](docs/product/PRD.md).
 
 ## What exists today
 
-| Area | Implemented in Milestone 2 |
+| Area | Implemented so far (Milestones 2–3) |
 |---|---|
-| Web app | Next.js 16 app with a foundation page that checks API connectivity through the same origin |
-| API | FastAPI with `/api/healthz` and `/api/readyz` (checks PostgreSQL), request IDs, problem+json errors, security headers, structured logs |
-| Worker | Process lifecycle only (waits for the database, idles, stops cleanly); job processing arrives in Milestone 4 |
+| Web app | Next.js 16 app with a foundation page that checks API connectivity through the same origin; the sign-in and dashboard UI arrive in Milestone 7 |
+| API | FastAPI with health and readiness checks, request IDs, problem+json errors, security headers, structured logs; accounts (sign-up, sign-in, sessions, password change, reset and email verification), workspaces, members and roles ([endpoints](docs/api/README.md)) |
+| Security | Argon2id passwords with a NIST-style policy, server-side sessions in `HttpOnly` cookies, CSRF tokens plus Fetch Metadata checks, rate limits in PostgreSQL, security and audit events, tenant isolation enforced by the API and by forced row-level security, least-privilege database roles |
+| Database | PostgreSQL 18 with Alembic migrations, applied by a one-off `migrate` container |
+| Worker | Sends verification and password-reset emails from an outbox, with retries; job processing arrives in Milestone 4 |
 | Analysis library | Package skeleton; the analysis engine arrives in Milestone 5 |
 | Local stack | Docker Compose with PostgreSQL 18, Mailpit, Caddy edge proxy, API and worker |
-| Quality gates | Ruff, mypy (strict), pytest, import-linter, Prettier, ESLint, TypeScript, Vitest, Playwright, secret scanning, dependency audits |
+| Quality gates | Ruff, mypy (strict), pytest (including cross-tenant, role-matrix, session and schema tests), import-linter, Prettier, ESLint, TypeScript, Vitest, Playwright, secret scanning, dependency audits |
 | API contract | TypeScript types generated from the API's OpenAPI document, with a drift check in CI |
 | CI | GitHub Actions workflow, validated with actionlint; **not yet run**, because the repository hasn't been pushed |
 

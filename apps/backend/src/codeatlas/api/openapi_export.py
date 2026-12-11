@@ -19,7 +19,12 @@ _UNUSED_DATABASE_URL = "postgresql+psycopg://openapi-export@127.0.0.1:1/unused"
 def render_openapi() -> str:
     # Explicit settings: the document must not depend on the environment it's generated in.
     settings = settings_from_values(
-        {"env": Environment.TEST, "database_url": SecretStr(_UNUSED_DATABASE_URL)}
+        {
+            "env": Environment.TEST,
+            "database_url": SecretStr(_UNUSED_DATABASE_URL),
+            "csrf_secret": SecretStr("openapi-export-only-" + "x" * 32),
+            "password_hash_memory_kib": 64,
+        }
     )
     schema = create_app(settings).openapi()
     return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n"

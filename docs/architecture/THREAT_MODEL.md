@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft for owner review (Milestone 1); revisited in Milestones 3, 4, 8, 9 and 11 |
+| **Status** | Milestone 1 draft, revisited in Milestone 3: authentication, tenancy, API and email rows name the tests that verify them; the residual risks added in Milestone 3 were accepted by the owner on 2026-12-11. Revisited again in Milestones 4, 8, 9 and 11 |
 | **Date** | 2026-12-11 |
 | **Method** | STRIDE per trust boundary; OWASP ASVS 5.0.0 (published 30 May 2025) as the verification checklist in Milestone 11 |
 | **Related** | [System design](SYSTEM_DESIGN.md) · [Data model](DATA_MODEL.md) · [ADRs](decisions/) |
@@ -96,26 +96,26 @@ flowchart LR
 
 | ID | STRIDE | Threat | Mitigations | Verified by | Residual risk |
 |---|---|---|---|---|---|
-| T-AUTH-1 | S | Credential stuffing or brute force | Per-account and per-IP limits in PostgreSQL; progressive delays; generic errors; Argon2id (OWASP minimum m=19 MiB, t=2, p=1, tuned upward after benchmarking); blocklist of common passwords; security events | M3 rate-limit tests | Distributed attacks below per-IP limits; MFA is Later |
-| T-AUTH-2 | S, I | Session theft through XSS | HttpOnly cookie; no tokens in web storage; strict CSP; React escaping (T-WEB-1) | M3 cookie-flag tests, M7 CSP tests | XSS that acts within the page can still issue requests |
-| T-AUTH-3 | S | Session fixation | Fresh random 256-bit session on every sign-in; client-supplied identifiers never adopted | M3 | — |
-| T-AUTH-4 | T, E | CSRF, including login CSRF | Synchronizer token derived from the session (HMAC), required in `X-CSRF-Token` on unsafe methods; Fetch Metadata check with mandatory Origin fallback (also on sign-in and sign-up); SameSite=Lax as defense in depth; no state changes on GET | M3 CSRF tests | — |
-| T-AUTH-5 | I | Account enumeration | Identical sign-in errors; reset request always answers the same and sends mail asynchronously through the outbox so timing doesn't depend on account existence; rate limits | M3 | Sign-up reveals that an email is registered (accepted for the MVP, rate limited) |
-| T-AUTH-6 | S | Password-reset poisoning through the `Host` header | Links built from configured `PUBLIC_BASE_URL`; trusted-host middleware | M3 | — |
-| T-AUTH-7 | I | Reset-token leakage through logs, Referer or history | Token placed in the URL fragment (never sent to servers), posted by the page; `Referrer-Policy: no-referrer`; SHA-256 at rest; single use; 30-minute expiry | M3 | Compromised mailbox |
-| T-AUTH-8 | D | Hashing cost abuse with very long passwords or floods | Maximum password length 256; rate limits before hashing | M3 | — |
-| T-AUTH-9 | S | Stale sessions after password change or reset | Reset revokes all sessions; change revokes all others; idle (72 h) and absolute (14 d) expiry | M3 (AC-4) | — |
+| T-AUTH-1 | S | Credential stuffing or brute force | Fixed-window limits in PostgreSQL per account (10 per 15 min) and per IP (50 per 15 min), answered with `429` and `Retry-After`; progressive delays from the fifth consecutive failure per address (30 s doubling to 15 min) and a lock after 100 that only a password reset lifts, the NIST SP 800-63B ceiling, applied the same way to unknown addresses and to wrong current passwords; generic errors; Argon2id at the OWASP minimum (m=19 MiB, t=2, p=1; Milestone 12 benchmarks may raise it); blocklist of common passwords plus repetition, sequence and account-detail checks ([ADR-0017](decisions/0017-password-blocklist.md): a breached-password check arrives in Milestone 4); security events | `test_sign_in_delays.py`; `test_auth_api.py` (`test_sign_in_is_rate_limited_per_account`, `test_failed_and_successful_sign_ins_are_recorded`); `test_recovery_api.py::test_a_password_reset_lifts_the_sign_in_lock`; `test_passwords.py` | Distributed attacks below the per-IP limit; the blocklist is small (ADR-0017); an attacker can delay a user's sign-ins and, after about a day of failures, force a password reset (§7); MFA is Later |
+| T-AUTH-2 | S, I | Session theft through XSS | HttpOnly cookie; no tokens in web storage; strict CSP; React escaping (T-WEB-1) | `test_auth_api.py::test_sign_up_sets_a_hardened_session_cookie`; E2E `auth-session.spec.ts` (scripts can't read the cookie in a real browser); CSP in M7 | XSS that acts within the page can still issue requests |
+| T-AUTH-3 | S | Session fixation | Sessions exist only after authentication; fresh random 256-bit token on every sign-in; client-supplied identifiers never adopted | `test_auth_api.py` (`test_signing_in_always_issues_a_fresh_session`, `test_missing_or_unknown_session_cookies_are_rejected`) | — |
+| T-AUTH-4 | T, E | CSRF, including login CSRF | Synchronizer token derived from the session (HMAC), required in `X-CSRF-Token` on unsafe methods; Fetch Metadata check with mandatory Origin fallback (also on sign-in and sign-up); SameSite=Lax as defense in depth; no state changes on GET | `test_auth_api.py` (`test_unsafe_requests_need_the_session_csrf_token`, `test_sign_up_and_sign_in_reject_cross_site_requests`, `test_requests_without_origin_or_fetch_metadata_are_rejected`); E2E `auth-session.spec.ts` (real browser: missing token and a cross-site sign-in are refused) | — |
+| T-AUTH-5 | I | Account enumeration | Identical sign-in errors, with a dummy Argon2 verification for unknown accounts; reset request always answers the same and sends mail asynchronously through the outbox so timing doesn't depend on account existence; rate limits keyed by the address whether or not it has an account | `test_auth_api.py::test_sign_in_failures_look_identical_for_unknown_accounts`; `test_recovery_api.py` (`test_reset_request_answers_the_same_for_unknown_addresses`, `test_reset_requests_are_limited_per_address_known_or_not`) | Sign-up reveals that an email is registered (accepted for the MVP, rate limited); sign-in timing is equalized but not measured |
+| T-AUTH-6 | S | Password-reset poisoning through the `Host` header | Links built by the worker from the configured `PUBLIC_BASE_URL`, never from a request; trusted-host middleware | `test_recovery_api.py` (links use the configured URL); `test_api_middleware.py::test_rejects_untrusted_host_headers` | — |
+| T-AUTH-7 | I | Reset-token leakage through logs, Referer or history | Token placed in the URL fragment (never sent to servers), posted by the page; `Referrer-Policy: no-referrer` on API responses (the reset page in M7 sets it too); SHA-256 at rest; single use; 30-minute expiry; a newer request invalidates older tokens | `test_recovery_api.py` (`test_full_password_reset_flow`, `test_reset_tokens_expire_and_are_replaced_by_newer_requests`); E2E `account-recovery.spec.ts` | Compromised mailbox |
+| T-AUTH-8 | D | Hashing cost abuse with very long passwords or floods | Maximum password length 256; rate limits checked before hashing | `test_passwords.py::test_length_limits`; `test_auth_api.py::test_sign_in_is_rate_limited_per_account` | — |
+| T-AUTH-9 | S | Stale sessions after password change or reset | Reset revokes all sessions; change revokes all others; idle (72 h) and absolute (14 d) expiry | `test_recovery_api.py::test_full_password_reset_flow`; `test_auth_api.py` (`test_changing_the_password_signs_out_other_sessions_only`, `test_expired_revoked_or_disabled_sessions_are_rejected`) (AC-4) | — |
 
 ### 4.2 Authorization and tenant isolation (TB6)
 
 | ID | STRIDE | Threat | Mitigations | Verified by | Residual risk |
 |---|---|---|---|---|---|
-| T-TEN-1 | I, T | Reading or changing another workspace's resources by ID | Workspace in the URL; membership check returns 404; workspace-scoped repositories; composite foreign keys; RLS enabled and forced | M3 onward: route-coverage isolation tests (AC-2), DB-level RLS tests | — |
-| T-TEN-2 | E | Privilege escalation inside a workspace | Permission checks on every mutating endpoint; roles read from the database per request (never cached in the session); role changes audited | Role matrix tests (AC-3) | — |
-| T-TEN-3 | I | A new route or query forgets the workspace filter | RLS fails closed without context; schema meta-test for RLS on every tenant table; route meta-test for isolation coverage | M3 meta-tests | — |
+| T-TEN-1 | I, T | Reading or changing another workspace's resources by ID | Workspace in the URL; membership check returns 404; workspace-scoped repositories; composite foreign keys (from M4, with the first child tables); RLS enabled and forced | `test_tenant_isolation.py`: every workspace route returns 404 to outsiders, swapped IDs find nothing, and the database itself hides and refuses other workspaces' rows to `codeatlas_app` (AC-2) | — |
+| T-TEN-2 | E | Privilege escalation inside a workspace | Permission checks on every mutating endpoint; roles read from the database per request (never cached in the session); role changes audited | `test_workspaces_api.py` (role matrix, audit events), `test_permissions.py` (AC-3) | — |
+| T-TEN-3 | I | A new route or query forgets the workspace filter | RLS fails closed without context; schema meta-test for RLS on every tenant table; route meta-test for isolation coverage | `test_schema.py::test_every_tenant_table_has_forced_row_level_security`; `test_tenant_isolation.py::test_every_workspace_route_is_covered_by_the_isolation_test` | — |
 | T-TEN-4 | I | Cross-workspace inference through deduplication or caches | Blob deduplication per workspace only; AI answer cache keyed by workspace; no shared result caches | M4, M8 tests | — |
 | T-TEN-5 | I, T | Worker processes a job under the wrong workspace context | Worker sets `app.org_id` from the claimed job row for every transaction; composite foreign keys reject mismatches | M4 tests | — |
-| T-TEN-6 | E, D | Last owner removed or ownership hijacked | Last-owner rule in service and deferred constraint trigger; only owners manage owners | M3 | — |
+| T-TEN-6 | E, D | Last owner removed or ownership hijacked | Last-owner rule in service and deferred constraint trigger; only owners manage owners | `test_workspaces_api.py` (last owner `409`, ownership matrix); `test_tenant_isolation.py::test_the_database_refuses_to_leave_a_workspace_without_an_owner` | — |
 
 ### 4.3 Uploads and archives (TB1, TB4)
 
@@ -156,20 +156,21 @@ flowchart LR
 
 | ID | STRIDE | Threat | Mitigations | Verified by | Residual risk |
 |---|---|---|---|---|---|
-| T-API-1 | T, E | Mass assignment | Input models forbid unknown fields; IDs and workspace come from the path and session only | M3+ | — |
-| T-API-2 | I | Excessive data exposure | Explicit response models; secret fields have no response schema | AC-5 | — |
+| T-API-1 | T, E | Mass assignment | Input models forbid unknown fields; IDs and workspace come from the path and session only | `test_auth_api.py::test_profile_read_and_update`, `test_workspaces_api.py::test_workspace_input_is_validated`; continues for every new route | — |
+| T-API-2 | I | Excessive data exposure | Explicit response models; secret fields have no response schema | `test_sensitive_fields.py` (response schemas and real bodies) (AC-5) | — |
 | T-API-3 | T, I | SQL injection, including wildcard abuse in search | SQLAlchemy with bound parameters only; `%` and `_` escaped for `LIKE`/`ILIKE`; no SQL built from strings | M6 search tests; Ruff security rules | — |
 | T-API-4 | D | Expensive graph, impact or search queries | Caps, pagination, depth limits, PostgreSQL `statement_timeout`, rate limits | M6, M12 | — |
-| T-API-5 | I | Errors leak internals | problem+json with stable codes and request IDs; stack traces only in logs | M2+ | — |
+| T-API-5 | I | Errors leak internals | problem+json with stable codes and request IDs, documented for every route in the OpenAPI contract; stack traces only in logs | `test_api_errors.py` | — |
 
 ### 4.7 Data and storage (TB3, TB8)
 
 | ID | STRIDE | Threat | Mitigations | Verified by | Residual risk |
 |---|---|---|---|---|---|
 | T-DATA-1 | I | Source code in logs or error reports | Logging allowlist of fields; request bodies never logged; error-reporting scrubbing | M2 logging tests | — |
-| T-DATA-2 | I | Database or backup disclosure | Hashed passwords and tokens; least-privilege roles; provider encryption at rest; encrypted backups (M13) | M13 | Attacker with database access still reads customer code |
+| T-DATA-2 | I | Database or backup disclosure | Hashed passwords and tokens; least-privilege roles; provider encryption at rest; encrypted backups (M13) | `test_schema.py` (role attributes and exact grants); backups in M13 | Attacker with database access still reads customer code |
 | T-DATA-3 | I | Storage bucket exposed or keys guessable | Private bucket; no presigned URLs in the MVP; keys built from IDs under workspace prefixes | M4, M13 | — |
 | T-DATA-4 | I | Data kept longer than promised | Retention jobs with tests; documented backup lag | M4, M10 | Backups keep deleted data until expiry |
+| T-DATA-5 | E, T | A compromised API or worker process uses broad database rights | Separate roles per process, neither superuser nor `BYPASSRLS` nor table owner; grants limited to what each process does in the current milestone; no DDL | `test_schema.py::test_application_roles_have_only_the_privileges_their_code_needs` | Each role can still read and change the rows its features need |
 
 ### 4.8 Optional AI layer (TB5)
 
@@ -185,13 +186,13 @@ flowchart LR
 
 | ID | STRIDE | Threat | Mitigations | Verified by | Residual risk |
 |---|---|---|---|---|---|
-| T-MAIL-1 | T | Header injection or spoofed content | Messages built by the email library from templates; no user-controlled headers; display names escaped | M3 | — |
-| T-MAIL-2 | D | Mail bombing a victim through reset or verification requests | Per-account and per-IP limits on email-triggering endpoints | M3 | — |
+| T-MAIL-1 | T | Header injection or spoofed content | Messages built with `email.message.EmailMessage` from fixed templates; no user-controlled headers; addresses and display names can't contain control characters | `test_validation.py` | — |
+| T-MAIL-2 | D | Mail bombing a victim through reset or verification requests | Per-account (3 per hour) and per-IP (20 per hour) limits on email-triggering endpoints | `test_recovery_api.py::test_reset_requests_are_limited_per_address_known_or_not` | — |
 | T-SUP-1 | E | Malicious or compromised dependency | Minimal dependencies; lockfiles with hashes; pinned versions; install-script restrictions in pnpm (verified in M2); dependency audits in CI | M2, M11 | Compromise of a pinned, trusted package |
 | T-SUP-2 | I | Secrets committed | `.gitignore` for env files; placeholders only in `.env.example`; secret scanning in CI | AC-14 | — |
 | T-SUP-3 | E | CI abuse (overprivileged tokens, untrusted pull requests) | Least-privilege workflow `permissions`; actions pinned to commit SHAs; no secrets for pull-request jobs from forks | M2, M13 | — |
-| T-OPS-1 | I, E | Insecure production configuration | Production profile refuses debug, wildcard hosts, missing secrets, insecure cookies; configuration tests | M2, M13 | — |
-| T-OPS-2 | R | Actions can't be investigated later | Append-only audit and security events with request IDs; structured logs | M3–M4, M10 | — |
+| T-OPS-1 | I, E | Insecure production configuration | Production profile refuses debug, wildcard hosts, placeholder secrets (database, CSRF key), insecure cookies, SMTP without STARTTLS and Argon2 parameters below the OWASP minimum; configuration tests | `test_config.py` (M2, M3); deployment in M13 | — |
+| T-OPS-2 | R | Actions can't be investigated later | Append-only audit and security events with request IDs; structured logs | M3: `test_auth_api.py::test_failed_and_successful_sign_ins_are_recorded`, audit events in `test_workspaces_api.py`; M4, M10 for jobs and teams | — |
 | T-OPS-3 | I, E | Operators browsing customer data | No cross-tenant admin UI in the MVP; future operations view behind a separate platform role with audit | After M10 | Database administrators can still read data |
 | T-OPS-4 | D | One workspace starves others of workers | Per-workspace concurrency limit in the claim query; quotas in M10 | M4 | Limit is best-effort under races |
 
@@ -253,6 +254,10 @@ flowchart LR
 | Per-workspace job concurrency can be exceeded briefly under races | Protects capacity, not security | M12 |
 | No MFA or passkeys | Out of MVP scope | After MVP |
 | Deleted data persists in backups until they expire | Standard backup practice; documented | M13 |
+| Until the breached-password check lands, the blocklist is a small curated list plus heuristics, not a breach corpus | [ADR-0017](decisions/0017-password-blocklist.md) (accepted) adds the Pwned Passwords range check behind a setting; it fails open, so an outage of that service lets a breached password through | Milestone 4 |
+| Every member of a workspace, viewers included, sees the other members' email addresses | Members need them to manage the team; workspaces contain only people who were added | M10 (invitations) |
+| Anyone who knows a user's email address can delay their sign-ins (up to 15 minutes at a time) and, after 100 consecutive failures (at least about 23 hours of attempts), force a password reset | Bounding guesses per account is worth more, and NIST requires the ceiling; per-IP limits and security events make it noisy; signed-in sessions aren't affected; no CAPTCHA (third-party service) | M11 |
+| The local Compose stack trusts forwarded headers from any address | Its ports bind to 127.0.0.1 and only Caddy fronts the API; production must name the proxy's address | M13 |
 
 ## 8. Verification plan
 

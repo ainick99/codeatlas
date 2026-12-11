@@ -330,12 +330,13 @@ RETURNING *;
 | Inputs | Pydantic models that forbid unknown fields (no mass assignment) |
 | Outputs | Explicit response models only; sensitive fields have no response schema at all |
 
-Main MVP endpoints (all under `/api/v1`; `{org}` is the workspace ID):
+Main MVP endpoints (all under `/api/v1`; `{org}` is the workspace ID). Auth, account and
+workspace endpoints exist since Milestone 3 and are described in [docs/api](../api/README.md):
 
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/session`, `POST /auth/password/forgot`, `POST /auth/password/reset`, `POST /auth/email/verify` |
-| Account | `GET /me`, `PATCH /me`, `POST /me/password`, `GET /me/sessions`, `DELETE /me/sessions/{id}` |
+| Account | `GET /me`, `PATCH /me`, `POST /me/password`, `POST /me/email/verification`, `GET /me/sessions`, `DELETE /me/sessions/{id}` |
 | Workspaces | `GET /orgs`, `POST /orgs`, `GET/PATCH /orgs/{org}`, `GET /orgs/{org}/members`, `PATCH/DELETE /orgs/{org}/members/{user}` |
 | Projects | `GET/POST /orgs/{org}/projects`, `GET/PATCH/DELETE /orgs/{org}/projects/{project}` |
 | Uploads and jobs | `POST/GET /orgs/{org}/projects/{project}/uploads`, `GET /orgs/{org}/jobs/{job}`, `POST /orgs/{org}/jobs/{job}/retry`, `POST /orgs/{org}/jobs/{job}/cancel` |
@@ -466,6 +467,7 @@ flowchart LR
         dweb["next dev on 127.0.0.1:3000"]
         subgraph dc["Docker Compose: Linux containers, source bind-mounted"]
             dcaddy["caddy, published on :8090"]
+            dmigrate["migrate: roles and migrations, runs once"]
             dapi["api: uvicorn, debug port :8100"]
             dworker["worker"]
             dpg[("postgres:18.7, port :5433")]
@@ -474,6 +476,7 @@ flowchart LR
         dfs[(".data/ blob directory, from Milestone 4")]
         dcaddy -->|"/* via host.docker.internal"| dweb
         dcaddy -->|"/api/*"| dapi
+        dmigrate --> dpg
         dapi --> dpg
         dapi --> dfs
         dworker --> dpg
@@ -503,7 +506,8 @@ flowchart LR
   tooling) in Linux containers with the source bind-mounted, so code changes apply without
   rebuilds. The containers are needed because Windows Smart App Control on the development machine
   blocks the backend's compiled dependencies ([ADR-0016](decisions/0016-backend-in-containers-for-development.md)).
-  Host ports bind to 127.0.0.1 and are configurable in `.env`.
+  Host ports bind to 127.0.0.1 and are configurable in `.env`. A one-off `migrate` container
+  creates the database roles and applies migrations before the API and worker start.
 - Production runs everything as Linux containers built from the same code, with non-root users
   and read-only root filesystems where practical.
 - Hosting is chosen in Milestone 13 after checking current prices and limits; nothing is deployed
@@ -514,13 +518,15 @@ flowchart LR
 - Settings come from environment variables prefixed `CODEATLAS_`, parsed by pydantic-settings and
   validated at startup (fail fast). `.env.example` lists names with safe placeholders only.
 - Three profiles: `development`, `test`, `production`. Production refuses to start with debug mode,
-  non-`Secure` cookies, wildcard hosts, a missing secret or the local blob store when more than one
-  host is configured.
+  non-`Secure` cookies, wildcard hosts, a missing or placeholder secret, SMTP without STARTTLS,
+  Argon2 parameters below the OWASP minimum, or the local blob store when more than one host is
+  configured.
 - Secrets (database passwords, session and CSRF keys, SMTP credentials, AI provider key) come from
   the environment or the platform's secret store, never from the repository, and never reach the
   browser or the analysis sandbox.
 - Database roles: `codeatlas_owner` runs migrations; `codeatlas_app` (API) and `codeatlas_worker`
-  have data privileges only and are subject to row-level security.
+  have data privileges only, limited to what each process does, and are subject to row-level
+  security ([DATA_MODEL §3.5](DATA_MODEL.md#35-database-roles-and-privileges)).
 
 ## 15. Observability
 
@@ -589,8 +595,8 @@ Versions were read from the npm registry, PyPI, Docker Hub and official release 
 | Item | Milestone |
 |---|---|
 | ~~ESLint 10 vs. 9~~ Resolved in Milestone 2: ESLint 10.16 runs cleanly with `eslint-config-next` 16.5.1; three plugins still declare peers only up to ESLint 9 (documented warning) | 2 |
-| `Secure` and `__Host-` cookies on `http://localhost` in each browser, or local HTTPS through Caddy | 3 |
-| Row-level security policy details and their performance on large analysis tables | 3, 6 |
+| ~~`Secure` and `__Host-` cookies on `http://localhost`~~ Verified in Milestone 3 for Chromium (Microsoft Edge) by the end-to-end tests; Firefox and Safari not checked yet | 3 |
+| ~~Row-level security policy details~~ Written and tested in Milestone 3 ([DATA_MODEL §3.2](DATA_MODEL.md#32-enforcement-layers)); their performance on large analysis tables remains | 3, 6 |
 | tree-sitter cancellation options for pathological inputs | 5 |
 | Upload streaming through Caddy and FastAPI at the 50 MiB limit | 4 |
 | Anthropic API details (model, structured outputs, refusal handling, data retention terms) against live documentation | 8 |

@@ -58,3 +58,41 @@ def test_unhandled_errors_return_a_generic_problem_with_request_id(settings: Set
     assert body["code"] == "internal_error"
     assert body["request_id"] == response.headers["x-request-id"]
     assert "internal detail" not in response.text
+
+
+def test_the_contract_documents_errors_as_problem_details(settings: Settings) -> None:
+    schema = create_app(settings).openapi()
+    problem = {PROBLEM_JSON: {"schema": {"$ref": "#/components/schemas/Problem"}}}
+    errors = {
+        (method.upper(), path, status): response
+        for path, operations in schema["paths"].items()
+        for method, operation in operations.items()
+        for status, response in operation["responses"].items()
+        if status.startswith("4")
+    }
+
+    assert len(errors) > 40  # the walk really covers the API
+    assert [key for key, response in errors.items() if response.get("content") != problem] == []
+    assert "HTTPValidationError" not in schema["components"]["schemas"]
+    assert {"Problem", "FieldError"} <= set(schema["components"]["schemas"])
+    # Readiness keeps its own body for 503: only problem responses are rewritten.
+    readiness = schema["paths"]["/api/readyz"]["get"]["responses"]["503"]
+    assert readiness["content"]["application/json"]["schema"]["$ref"].endswith("ReadinessResponse")
+
+
+def test_each_route_lists_the_errors_it_can_return(settings: Settings) -> None:
+    paths = create_app(settings).openapi()["paths"]
+
+    def statuses(method: str, path: str) -> set[str]:
+        return set(paths[path][method]["responses"])
+
+    assert statuses("get", "/api/v1/me") == {"200", "401"}
+    assert statuses("post", "/api/v1/auth/login") == {"200", "401", "403", "422", "429"}
+    assert statuses("delete", "/api/v1/orgs/{workspace_id}/members/{user_id}") == {
+        "204",
+        "401",
+        "403",
+        "404",
+        "409",
+        "422",
+    }
