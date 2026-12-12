@@ -1,0 +1,257 @@
+{
+  "imports": [
+    {
+      "bindings": [
+        {
+          "imported": "annotations",
+          "local": "annotations"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 0,
+      "line": 1,
+      "literal": true,
+      "names": [
+        "annotations"
+      ],
+      "specifier": "__future__"
+    },
+    {
+      "bindings": [
+        {
+          "local": "os"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 3,
+      "literal": true,
+      "specifier": "os"
+    },
+    {
+      "bindings": [
+        {
+          "local": "osp"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 4,
+      "literal": true,
+      "specifier": "os.path"
+    },
+    {
+      "bindings": [
+        {
+          "local": "xml.etree.ElementTree"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 5,
+      "literal": true,
+      "specifier": "xml.etree.ElementTree"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "sibling",
+          "local": "sibling"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 1,
+      "line": 6,
+      "literal": true,
+      "names": [
+        "sibling"
+      ],
+      "specifier": ""
+    },
+    {
+      "bindings": [
+        {
+          "imported": "parent_module",
+          "local": "parent_module"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 2,
+      "line": 7,
+      "literal": true,
+      "names": [
+        "parent_module"
+      ],
+      "specifier": ""
+    },
+    {
+      "bindings": [
+        {
+          "imported": "Thing",
+          "local": "Alias"
+        },
+        {
+          "imported": "other",
+          "local": "other"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 1,
+      "line": 8,
+      "literal": true,
+      "names": [
+        "Thing",
+        "other"
+      ],
+      "specifier": "pkg.mod"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "TYPE_CHECKING",
+          "local": "TYPE_CHECKING"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 0,
+      "line": 9,
+      "literal": true,
+      "names": [
+        "TYPE_CHECKING"
+      ],
+      "specifier": "typing"
+    },
+    {
+      "bindings": [
+        {
+          "local": "typing"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 10,
+      "literal": true,
+      "specifier": "typing"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "Iterator",
+          "local": "Iterator"
+        }
+      ],
+      "col": 5,
+      "kind": "type_only_import",
+      "level": 0,
+      "line": 13,
+      "literal": true,
+      "names": [
+        "Iterator"
+      ],
+      "specifier": "collections.abc"
+    },
+    {
+      "bindings": [
+        {
+          "local": "decimal"
+        }
+      ],
+      "col": 5,
+      "kind": "type_only_import",
+      "level": 0,
+      "line": 15,
+      "literal": true,
+      "specifier": "decimal"
+    },
+    {
+      "bindings": [
+        {
+          "local": "fractions"
+        }
+      ],
+      "col": 5,
+      "kind": "import",
+      "level": 0,
+      "line": 17,
+      "literal": true,
+      "specifier": "fractions"
+    },
+    {
+      "bindings": [
+        {
+          "local": "json"
+        }
+      ],
+      "col": 5,
+      "kind": "import",
+      "level": 0,
+      "line": 20,
+      "literal": true,
+      "specifier": "ujson"
+    },
+    {
+      "bindings": [
+        {
+          "local": "json"
+        }
+      ],
+      "col": 5,
+      "kind": "import",
+      "level": 0,
+      "line": 22,
+      "literal": true,
+      "specifier": "json"
+    },
+    {
+      "col": 1,
+      "kind": "from_import",
+      "level": 0,
+      "line": 24,
+      "literal": true,
+      "names": [
+        "*"
+      ],
+      "specifier": "star_module"
+    },
+    {
+      "bindings": [
+        {
+          "local": "importlib"
+        }
+      ],
+      "col": 5,
+      "kind": "import",
+      "level": 0,
+      "line": 28,
+      "literal": true,
+      "specifier": "importlib"
+    }
+  ],
+  "lines": {
+    "blank": 6,
+    "code": 22,
+    "comment": 0
+  },
+  "status": "analyzed",
+  "symbols": [
+    {
+      "complexity": 1,
+      "exported": true,
+      "kind": "function",
+      "name": "lazy",
+      "nesting": 0,
+      "qualified_name": "lazy",
+      "range": "27:1-28:21",
+      "signature": "def lazy() -> None"
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "imports": [
+    {
+      "bindings": [
+        {
+          "imported": "useState",
+          "local": "useState"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 1,
+      "literal": true,
+      "names": [
+        "useState"
+      ],
+      "specifier": "react"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "Button",
+          "local": "Button"
+        },
+        {
+          "imported": "Icon",
+          "local": "Icon"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 2,
+      "literal": true,
+      "names": [
+        "Button",
+        "Icon"
+      ],
+      "specifier": "./ui"
+    }
+  ],
+  "lines": {
+    "blank": 3,
+    "code": 20,
+    "comment": 0
+  },
+  "references": [
+    {
+      "col": 27,
+      "kind": "call",
+      "line": 7,
+      "name": "useState",
+      "source": 1
+    },
+    {
+      "col": 7,
+      "kind": "call",
+      "line": 10,
+      "name": "onSave",
+      "source": 2
+    },
+    {
+      "col": 5,
+      "kind": "call",
+      "line": 12,
+      "name": "setOpen",
+      "source": 2
+    },
+    {
+      "col": 7,
+      "kind": "call",
+      "line": 16,
+      "name": "Button",
+      "source": 1
+    },
+    {
+      "col": 15,
+      "kind": "call",
+      "line": 17,
+      "name": "Icon",
+      "source": 1
+    },
+    {
+      "col": 7,
+      "kind": "call",
+      "line": 18,
+      "name": "ui.Tooltip",
+      "source": 1
+    }
+  ],
+  "status": "analyzed",
+  "symbols": [
+    {
+      "kind": "type_alias",
+      "name": "Props",
+      "qualified_name": "Props",
+      "range": "4:1-4:53",
+      "signature": "type Props = { label: string; onSave?: () => void };"
+    },
+    {
+      "complexity": 2,
+      "exported": true,
+      "kind": "function",
+      "name": "Toolbar",
+      "nesting": 0,
+      "qualified_name": "Toolbar",
+      "range": "6:16-21:2",
+      "signature": "function Toolbar({ label, onSave }: Props)"
+    },
+    {
+      "complexity": 2,
+      "kind": "function",
+      "name": "handleClick",
+      "nesting": 1,
+      "parent": 1,
+      "qualified_name": "Toolbar.handleClick",
+      "range": "8:9-13:4",
+      "signature": "handleClick = () =>"
+    },
+    {
+      "complexity": 1,
+      "exported": true,
+      "kind": "function",
+      "name": "Divider",
+      "nesting": 0,
+      "qualified_name": "Divider",
+      "range": "23:14-23:36",
+      "signature": "Divider = () =>"
+    }
+  ]
+}

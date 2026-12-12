@@ -19,7 +19,11 @@ from sqlalchemy import Engine, text
 from codeatlas.db.bootstrap import libpq_url
 from codeatlas.jobs import queue
 from codeatlas.jobs.models import JobStatus
+from codeatlas.worker import jobs as worker_jobs
 from codeatlas.worker.sandbox import SandboxCrashedError, SandboxTimeoutError, sandbox_environment
+from codeatlas_analysis.archive import ArchiveLimits
+from codeatlas_analysis.engine import EngineLimits, analyze_archive
+from codeatlas_analysis.results import build_results, canonical_json
 
 pytestmark = pytest.mark.db
 
@@ -57,6 +61,32 @@ def run_next(worker: Any) -> str:
     return outcome
 
 
+def test_results_over_the_limits_make_a_partial_snapshot(
+    tenants: Any,
+    sample_zip: bytes,
+    make_worker: WorkerFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The sandbox drops rows beyond its limits (PRD §9: RESULT_LIMIT_REACHED); the snapshot is
+    then marked partial rather than ready."""
+
+    def limited_sandbox(archive: Any, output: Any, limits: ArchiveLimits, **_: Any) -> bytes:
+        analysis = analyze_archive(archive, limits)
+        return canonical_json(build_results(analysis, EngineLimits(max_symbols=0)))
+
+    monkeypatch.setattr(worker_jobs, "run_sandbox", limited_sandbox)
+    body = upload(tenants, sample_zip)
+
+    assert run_next(make_worker()) == "succeeded"
+
+    project = tenants.alice.get(
+        f"/api/v1/orgs/{tenants.workspace_a}/projects/{body['project_id']}"
+    ).json()
+    snapshot = project["latest_snapshot"]
+    assert snapshot["status"] == "partial"
+    assert snapshot["stats"]["truncated"]["symbols"] == 1
+
+
 def lying_zip() -> bytes:
     """Passes the API's checks; the sandbox's counted read refuses it (headers that lie)."""
     buffer = io.BytesIO()
@@ -89,7 +119,22 @@ def test_an_upload_is_analyzed_end_to_end(
     snapshot = project["latest_snapshot"]
     assert (job["status"], job["progress_percent"], job["attempts"]) == ("succeeded", 100, 1)
     assert snapshot["status"] == "ready"
-    assert snapshot["stats"] == {"files": 3, "directories": 2, "bytes": 56, "skipped": {}}
+    assert snapshot["stats"] == {
+        "files": 3,
+        "directories": 2,
+        "bytes": 56,
+        "statuses": {"analyzed": 2, "skipped_unsupported": 1},
+        "languages": {"markdown": 1, "python": 2},
+        "lines": {"code": 3, "comment": 0, "blank": 0},
+        "symbols": 1,
+        "edges": 0,
+        "references": 0,
+        "diagnostics": 0,
+        "resolutions": {},
+        "truncated": {"diagnostics": 0, "edges": 0, "references": 0, "symbols": 0},
+    }
+    assert snapshot["analyzer_version"]
+    assert sorted(snapshot["adapter_versions"]) == ["ecmascript", "python"]
     uploaded = row(
         admin_engine, "SELECT status, archive_expires_at - now() AS left FROM source_uploads"
     )
@@ -276,7 +321,7 @@ def test_heartbeats_extend_the_lease_and_progress_only_moves_forward(
                 job,
                 worker=worker.worker_id,
                 lease_seconds=60,
-                stage="reading_archive",
+                stage="analyzing",
                 percent=percent,
             )
             return connection.execute(

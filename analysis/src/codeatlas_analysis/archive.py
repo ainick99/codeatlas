@@ -126,6 +126,7 @@ class Inventory:
 
 
 type ProgressCallback = Callable[[int, int], None]
+type FileCallback = Callable[[FileRecord, bytes | None], None]
 
 # ---------------------------------------------------------------- end-of-central-directory records
 
@@ -454,10 +455,12 @@ def prevalidate(path: Path, limits: ArchiveLimits) -> ArchiveSummary:
 
 
 def _read_entry(
-    archive: zipfile.ZipFile, entry: CheckedEntry, limits: ArchiveLimits, total: int
-) -> tuple[FileRecord, int]:
+    archive: zipfile.ZipFile, entry: CheckedEntry, limits: ArchiveLimits, total: int, retain: int
+) -> tuple[FileRecord, int, bytes | None]:
+    """Hash the entry with counted bytes; keep its content only while it's within ``retain``."""
     digest = hashlib.sha256()
     size = 0
+    kept: list[bytes] | None = [] if retain > 0 else None
     try:
         with archive.open(entry.info) as stream:
             while chunk := stream.read(_CHUNK):
@@ -470,8 +473,12 @@ def _read_entry(
                     )
                 if size > limits.max_entry_bytes:
                     record = FileRecord(entry.path, size, None, EntryDiagnostic.FILE_TOO_LARGE)
-                    return record, total
+                    return record, total, None
                 digest.update(chunk)
+                if kept is not None and size <= retain:
+                    kept.append(chunk)
+                else:
+                    kept = None
     except zipfile.BadZipFile as exc:
         if "overlapped" in str(exc).lower():
             raise ArchiveRejectedError(
@@ -485,31 +492,72 @@ def _read_entry(
             ArchiveError.SUSPICIOUS_RATIO,
             f"Entry {entry.index} compresses more than {limits.max_ratio}:1.",
         )
-    return FileRecord(entry.path, size, digest.hexdigest(), None), total
+    content = None if kept is None else b"".join(kept)
+    return FileRecord(entry.path, size, digest.hexdigest(), None), total, content
+
+
+class ArchiveReader:
+    """An archive that passed every structural check, ready to be read once."""
+
+    def __init__(
+        self, archive: zipfile.ZipFile, entries: list[CheckedEntry], limits: ArchiveLimits
+    ) -> None:
+        self._archive = archive
+        self._entries = entries
+        self._limits = limits
+
+    @property
+    def paths(self) -> list[str]:
+        """Paths of every entry that isn't a directory, sorted."""
+        return [entry.path for entry in self._entries if entry.kind is not EntryKind.DIRECTORY]
+
+    def read(
+        self,
+        *,
+        keep: Callable[[str], bool] | None = None,
+        retain_bytes: int = 0,
+        on_file: FileCallback | None = None,
+        progress: ProgressCallback | None = None,
+    ) -> Inventory:
+        """Every regular entry is read with counted bytes and hashed. ``on_file`` receives each
+        record in path order, with the entry's content when ``keep`` accepts its path and it's at
+        most ``retain_bytes`` long, and None otherwise."""
+        limits = self._limits
+        files, folders = _summary(self._entries)
+        records: list[FileRecord] = []
+        total = 0
+        for entry in self._entries:
+            if entry.kind is EntryKind.DIRECTORY:
+                continue
+            content: bytes | None = None
+            if entry.kind is EntryKind.SPECIAL:
+                record = FileRecord(entry.path, 0, None, EntryDiagnostic.NOT_REGULAR_FILE)
+            elif entry.info.file_size > limits.max_entry_bytes:
+                record = FileRecord(
+                    entry.path, entry.info.file_size, None, EntryDiagnostic.FILE_TOO_LARGE
+                )
+            else:
+                retain = retain_bytes if keep is not None and keep(entry.path) else 0
+                record, total, content = _read_entry(self._archive, entry, limits, total, retain)
+            records.append(record)
+            if on_file is not None:
+                on_file(record, content)
+            if progress is not None:
+                progress(len(records), files)
+        return Inventory(files=records, directories=folders, total_bytes=total)
+
+
+@contextmanager
+def open_archive(path: Path, limits: ArchiveLimits) -> Iterator[ArchiveReader]:
+    """The sandbox's second line: every structural check again, then (through ``read``) bounded
+    reads with counted bytes."""
+    with _open_checked(path, limits) as (archive, entries):
+        yield ArchiveReader(archive, entries, limits)
 
 
 def read_archive(
     path: Path, limits: ArchiveLimits, progress: ProgressCallback | None = None
 ) -> Inventory:
-    """The sandbox's second line: every check again, then bounded reads with counted bytes."""
-    with _open_checked(path, limits) as (archive, entries):
-        files, folders = _summary(entries)
-        records: list[FileRecord] = []
-        total = 0
-        for entry in entries:
-            if entry.kind is EntryKind.DIRECTORY:
-                continue
-            if entry.kind is EntryKind.SPECIAL:
-                records.append(FileRecord(entry.path, 0, None, EntryDiagnostic.NOT_REGULAR_FILE))
-            elif entry.info.file_size > limits.max_entry_bytes:
-                records.append(
-                    FileRecord(
-                        entry.path, entry.info.file_size, None, EntryDiagnostic.FILE_TOO_LARGE
-                    )
-                )
-            else:
-                record, total = _read_entry(archive, entry, limits, total)
-                records.append(record)
-            if progress is not None:
-                progress(len(records), files)
-        return Inventory(files=records, directories=folders, total_bytes=total)
+    """Inventory an archive without keeping any content."""
+    with open_archive(path, limits) as reader:
+        return reader.read(progress=progress)

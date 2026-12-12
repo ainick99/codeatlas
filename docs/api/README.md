@@ -91,7 +91,7 @@ arrives and stop at the limit:
 ```http
 POST /api/v1/orgs/{workspace_id}/projects/{project_id}/uploads?filename=repo.zip
 Content-Type: application/zip
-Idempotency-Key: 6f1c0a4e-0b7d-4c5e-9a43-1f2d3e4b5c6d
+Idempotency-Key: <a new UUID for each upload>
 X-CSRF-Token: …
 
 <the ZIP bytes>
@@ -112,7 +112,7 @@ X-CSRF-Token: …
 ### Jobs
 
 A job is `queued`, `running`, `succeeded`, `failed` or `cancelled`. While it runs,
-`progress_stage` names the step (`starting`, `downloading`, `reading_archive`, `saving_results`;
+`progress_stage` names the step (`starting`, `downloading`, `analyzing`, `saving_results`;
 `retrying` and `waiting` while queued again) and `progress_percent` only moves forward within a run;
 100 means done. Clients poll `GET …/jobs/{job_id}` with backoff. Transient failures (storage
 unavailable, a crashed analysis process, a stopped worker) are retried after about 30 seconds,
@@ -127,9 +127,14 @@ with an `error_code`:
 | `archive_missing`, `archive_expired` | The archive is no longer stored | No: upload it again |
 | `results_invalid` | The analysis produced output that failed validation | Yes |
 
-In Milestone 4 the analysis reads and inventories the archive in the sandbox; the snapshot's
-`stats` give files, directories, bytes and skipped entries by reason (`file_too_large`,
-`entry_not_regular_file`). Parsing arrives in Milestone 5.
+A finished snapshot is `ready`, or `partial` when the analysis reached its result limits and left
+rows out. Its `stats` hold the results summary (results schema version 2,
+[ANALYSIS §4](../architecture/ANALYSIS.md#4-results-file-schema-version-2)): files, folders and
+bytes; files by status and by language; code, comment and blank lines; symbol, edge, reference and
+diagnostic counts; edges by resolution; and rows left out per table. `adapter_versions` names the
+parser, grammar and Python versions that produced it. Snapshots from Milestone 4 (schema version 1)
+hold files, directories, bytes and skipped entries by reason. Symbols, edges and the file tree
+become queryable in Milestone 6.
 
 ### Roles
 

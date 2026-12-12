@@ -1,9 +1,16 @@
 [project]
 name = "codeatlas-analysis"
-version = "0.1.0"
+version = "0.2.0"
 description = "CodeAtlas static analysis library: language-neutral model, parser adapters and the sandbox entry point."
 requires-python = ">=3.14,<3.15"
-dependencies = []
+# Parsers for JavaScript and TypeScript (ADR-0011). Python uses the standard library's ast.
+# Grammar versions change parse trees, so they're pinned to minor versions and recorded with
+# every snapshot; upgrading them is a deliberate analyzer-version change.
+dependencies = [
+    "tree-sitter>=0.27,<0.28",
+    "tree-sitter-javascript>=0.25,<0.26",
+    "tree-sitter-typescript>=0.23.2,<0.24",
+]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

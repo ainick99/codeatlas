@@ -45,8 +45,16 @@ class SnapshotOut(BaseModel):
     upload_id: UUID
     status: str = Field(description="pending, ready, partial or failed.")
     analyzer_version: str | None
+    adapter_versions: dict[str, Any] | None = Field(
+        description="Parser and grammar versions that produced the snapshot."
+    )
     stats: dict[str, Any] = Field(
-        description="Milestone 4: files, directories, bytes and skipped entries by reason."
+        description=(
+            "Results summary (schema version 2): files, directories, bytes, files by status and "
+            "by language, line counts, symbol, edge, reference and diagnostic counts, edges by "
+            "resolution, and rows left out when limits were reached. Snapshots from schema "
+            "version 1 hold files, directories, bytes and skipped entries by reason."
+        )
     )
     error_code: str | None
     created_at: datetime
@@ -59,6 +67,7 @@ class SnapshotOut(BaseModel):
             upload_id=snapshot.upload_id,
             status=snapshot.status,
             analyzer_version=snapshot.analyzer_version,
+            adapter_versions=snapshot.adapter_versions,
             stats=snapshot.stats,
             error_code=snapshot.error_code,
             created_at=snapshot.created_at,

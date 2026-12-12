@@ -864,6 +864,19 @@
       },
       "SnapshotOut": {
         "properties": {
+          "adapter_versions": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parser and grammar versions that produced the snapshot.",
+            "title": "Adapter Versions"
+          },
           "analyzer_version": {
             "anyOf": [
               {
@@ -910,7 +923,7 @@
           },
           "stats": {
             "additionalProperties": true,
-            "description": "Milestone 4: files, directories, bytes and skipped entries by reason.",
+            "description": "Results summary (schema version 2): files, directories, bytes, files by status and by language, line counts, symbol, edge, reference and diagnostic counts, edges by resolution, and rows left out when limits were reached. Snapshots from schema version 1 hold files, directories, bytes and skipped entries by reason.",
             "title": "Stats",
             "type": "object"
           },
@@ -930,6 +943,7 @@
           "upload_id",
           "status",
           "analyzer_version",
+          "adapter_versions",
           "stats",
           "error_code",
           "created_at",

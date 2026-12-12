@@ -151,6 +151,7 @@ All host ports bind to 127.0.0.1 and can be changed in `.env`.
 |---|---|
 | `pnpm lint:py` | `ruff format --check`, `ruff check`, `mypy` (strict) |
 | `pnpm test:py` | `lint-imports` and `pytest` in the backend container; database tests create, migrate and drop their own throwaway database on the Compose PostgreSQL, so local data is untouched |
+| `docker compose --env-file .env -f infra/compose/compose.yaml run --rm --no-deps -e CODEATLAS_UPDATE_GOLDEN=1 backend-tools python -m pytest analysis/tests` | Rewrites the analysis golden files after a deliberate change; review every changed line before committing ([ANALYSIS §7](../architecture/ANALYSIS.md#7-verification)) |
 | `pnpm check:web` | `prettier --check`, `eslint --max-warnings=0`, `tsc --noEmit`, `vitest run`, `next build` |
 | `pnpm check` | All three |
 | `pnpm openapi` | Regenerates `apps/web/openapi.json` and `apps/web/src/lib/api/schema.d.ts`; commit both |

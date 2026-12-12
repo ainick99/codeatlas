@@ -1,0 +1,18 @@
+{
+  "diagnostics": [
+    {
+      "code": "syntax_error",
+      "col": 12,
+      "line": 5,
+      "message": "The file has a syntax error, so no symbols were extracted from it.",
+      "severity": "error"
+    }
+  ],
+  "lines": {
+    "approximate": true,
+    "blank": 2,
+    "code": 4,
+    "comment": 0
+  },
+  "status": "parse_error"
+}

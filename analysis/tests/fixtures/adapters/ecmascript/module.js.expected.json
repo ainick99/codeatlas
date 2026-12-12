@@ -1,0 +1,360 @@
+{
+  "doc": "Every import and export form the adapter reports.",
+  "imports": [
+    {
+      "bindings": [
+        {
+          "imported": "default",
+          "local": "React"
+        },
+        {
+          "imported": "useState",
+          "local": "useLocalState"
+        },
+        {
+          "imported": "useEffect",
+          "local": "useEffect"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 6,
+      "literal": true,
+      "names": [
+        "default",
+        "useState",
+        "useEffect"
+      ],
+      "specifier": "react"
+    },
+    {
+      "bindings": [
+        {
+          "local": "path"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 7,
+      "literal": true,
+      "names": [
+        "*"
+      ],
+      "specifier": "node:path"
+    },
+    {
+      "col": 1,
+      "kind": "side_effect_import",
+      "level": 0,
+      "line": 8,
+      "literal": true,
+      "specifier": "./polyfills.js"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "default",
+          "local": "config"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 9,
+      "literal": true,
+      "names": [
+        "default"
+      ],
+      "specifier": "./config.json"
+    },
+    {
+      "bindings": [
+        {
+          "local": "fs"
+        }
+      ],
+      "col": 12,
+      "kind": "require",
+      "level": 0,
+      "line": 11,
+      "literal": true,
+      "specifier": "fs"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "readFile",
+          "local": "readFile"
+        },
+        {
+          "imported": "writeFile",
+          "local": "writeFile"
+        }
+      ],
+      "col": 33,
+      "kind": "require",
+      "level": 0,
+      "line": 12,
+      "literal": true,
+      "specifier": "fs/promises"
+    },
+    {
+      "bindings": [
+        {
+          "local": "plugin"
+        }
+      ],
+      "col": 16,
+      "kind": "require",
+      "level": 0,
+      "line": 13,
+      "specifier": ""
+    },
+    {
+      "bindings": [
+        {
+          "local": "lazy"
+        }
+      ],
+      "col": 14,
+      "kind": "dynamic_import",
+      "level": 0,
+      "line": 14,
+      "literal": true,
+      "specifier": "./lazy.js"
+    },
+    {
+      "bindings": [
+        {
+          "local": "templated"
+        }
+      ],
+      "col": 19,
+      "kind": "dynamic_import",
+      "level": 0,
+      "line": 15,
+      "literal": true,
+      "specifier": "./templated.js"
+    },
+    {
+      "bindings": [
+        {
+          "local": "computed"
+        }
+      ],
+      "col": 18,
+      "kind": "dynamic_import",
+      "level": 0,
+      "line": 16,
+      "specifier": ""
+    },
+    {
+      "col": 1,
+      "kind": "reexport",
+      "level": 0,
+      "line": 18,
+      "literal": true,
+      "names": [
+        "*"
+      ],
+      "specifier": "./reexported.js"
+    },
+    {
+      "col": 1,
+      "kind": "reexport",
+      "level": 0,
+      "line": 19,
+      "literal": true,
+      "names": [
+        "*"
+      ],
+      "specifier": "./utils/index.js"
+    },
+    {
+      "col": 1,
+      "kind": "reexport",
+      "level": 0,
+      "line": 20,
+      "literal": true,
+      "names": [
+        "format",
+        "parse"
+      ],
+      "specifier": "./dates.js"
+    }
+  ],
+  "lines": {
+    "blank": 12,
+    "code": 38,
+    "comment": 5
+  },
+  "references": [
+    {
+      "col": 21,
+      "kind": "base_class",
+      "line": 36,
+      "name": "EventEmitter",
+      "source": 10
+    },
+    {
+      "col": 20,
+      "kind": "call",
+      "line": 39,
+      "name": "this.emit",
+      "source": 13
+    },
+    {
+      "col": 5,
+      "kind": "call",
+      "line": 46,
+      "name": "this.#items.push",
+      "source": 15
+    },
+    {
+      "col": 5,
+      "kind": "call",
+      "line": 47,
+      "name": "this.onChange",
+      "source": 15
+    },
+    {
+      "col": 12,
+      "kind": "call",
+      "line": 48,
+      "name": "Entry",
+      "source": 15
+    }
+  ],
+  "status": "analyzed",
+  "symbols": [
+    {
+      "kind": "constant",
+      "name": "fs",
+      "qualified_name": "fs",
+      "range": "11:7-11:25"
+    },
+    {
+      "kind": "constant",
+      "name": "plugin",
+      "qualified_name": "plugin",
+      "range": "13:7-13:35"
+    },
+    {
+      "kind": "constant",
+      "name": "lazy",
+      "qualified_name": "lazy",
+      "range": "14:7-14:33"
+    },
+    {
+      "kind": "constant",
+      "name": "templated",
+      "qualified_name": "templated",
+      "range": "15:7-15:43"
+    },
+    {
+      "kind": "constant",
+      "name": "computed",
+      "qualified_name": "computed",
+      "range": "16:7-16:48"
+    },
+    {
+      "exported": true,
+      "kind": "variable",
+      "name": "counter",
+      "qualified_name": "counter",
+      "range": "22:5-22:16"
+    },
+    {
+      "exported": true,
+      "kind": "variable",
+      "name": "legacy",
+      "qualified_name": "legacy",
+      "range": "23:5-23:18"
+    },
+    {
+      "complexity": 1,
+      "doc": "Adds two numbers.",
+      "exported": true,
+      "kind": "function",
+      "name": "add",
+      "nesting": 0,
+      "qualified_name": "add",
+      "range": "26:8-28:2",
+      "signature": "function add(a, b)"
+    },
+    {
+      "complexity": 1,
+      "exported": true,
+      "kind": "function",
+      "name": "multiply",
+      "nesting": 0,
+      "qualified_name": "multiply",
+      "range": "30:14-30:40",
+      "signature": "multiply = (a, b) =>"
+    },
+    {
+      "complexity": 1,
+      "kind": "function",
+      "name": "ids",
+      "nesting": 0,
+      "qualified_name": "ids",
+      "range": "32:1-34:2",
+      "signature": "function* ids()"
+    },
+    {
+      "exported": true,
+      "kind": "class",
+      "name": "Store",
+      "qualified_name": "Store",
+      "range": "36:1-50:2",
+      "signature": "class Store extends EventEmitter"
+    },
+    {
+      "kind": "variable",
+      "name": "#items",
+      "parent": 10,
+      "qualified_name": "Store.#items",
+      "range": "37:3-37:14"
+    },
+    {
+      "kind": "variable",
+      "name": "instances",
+      "parent": 10,
+      "qualified_name": "Store.instances",
+      "range": "38:3-38:23",
+      "signature": "static instances"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "onChange",
+      "nesting": 0,
+      "parent": 10,
+      "qualified_name": "Store.onChange",
+      "range": "39:3-39:39",
+      "signature": "onChange = () =>"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "size",
+      "nesting": 0,
+      "parent": 10,
+      "qualified_name": "Store.size",
+      "range": "41:3-43:4",
+      "signature": "get size()"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "add",
+      "nesting": 0,
+      "parent": 10,
+      "qualified_name": "Store.add",
+      "range": "45:3-49:4",
+      "signature": "add(item)"
+    }
+  ]
+}

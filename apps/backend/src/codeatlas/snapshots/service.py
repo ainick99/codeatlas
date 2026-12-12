@@ -22,7 +22,7 @@ from codeatlas.jobs.models import Job, JobKind, JobStatus
 from codeatlas.jobs.queue import enqueue
 from codeatlas.snapshots.models import AnalysisSnapshot, SnapshotStatus
 from codeatlas_analysis.archive import ArchiveError
-from codeatlas_analysis.results import RESULTS_SCHEMA_VERSION, ArchiveResults
+from codeatlas_analysis.results import RESULTS_SCHEMA_VERSION, AnalysisResults
 
 ARCHIVE_REJECTIONS = frozenset(code.value for code in ArchiveError)
 
@@ -88,7 +88,7 @@ def settle_analysis(
     *,
     outcome: Outcome,
     settings: Settings,
-    results: ArchiveResults | None = None,
+    results: AnalysisResults | None = None,
     code: str | None = None,
     actor_user_id: uuid.UUID | None = None,
 ) -> None:
@@ -100,14 +100,22 @@ def settle_analysis(
     snapshot.finished_at = now
     details: dict[str, object]
     if outcome is Outcome.SUCCEEDED and results is not None:
-        snapshot.status = SnapshotStatus.READY.value
+        partial = results.status == "partial"
+        snapshot.status = (SnapshotStatus.PARTIAL if partial else SnapshotStatus.READY).value
         snapshot.analyzer_version = results.analyzer_version
         snapshot.schema_version = RESULTS_SCHEMA_VERSION
+        snapshot.adapter_versions = results.adapters
         snapshot.stats = results.stats
         snapshot.result_digest = results.digest
         snapshot.error_code = None
         upload.status = UploadStatus.ANALYZED.value
-        details = {"files": len(results.files), "bytes": results.total_bytes}
+        stats = results.stats
+        details = {
+            "files": stats.get("files", 0),
+            "bytes": stats.get("bytes", 0),
+            "symbols": stats.get("symbols", 0),
+            "partial": partial,
+        }
     else:
         snapshot.status = SnapshotStatus.FAILED.value
         snapshot.error_code = "cancelled" if outcome is Outcome.CANCELLED else code

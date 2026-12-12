@@ -1,0 +1,101 @@
+{
+  "lines": {
+    "blank": 5,
+    "code": 49,
+    "comment": 6
+  },
+  "references": [
+    {
+      "col": 7,
+      "kind": "call",
+      "line": 21,
+      "name": "item.advance",
+      "source": 2
+    },
+    {
+      "col": 5,
+      "kind": "call",
+      "line": 25,
+      "name": "items.pop",
+      "source": 2
+    },
+    {
+      "col": 5,
+      "kind": "call",
+      "line": 46,
+      "name": "risky",
+      "source": 4
+    },
+    {
+      "col": 5,
+      "kind": "call",
+      "line": 48,
+      "name": "report",
+      "source": 4
+    },
+    {
+      "col": 10,
+      "kind": "call",
+      "line": 54,
+      "name": "list.map",
+      "source": 5
+    }
+  ],
+  "status": "analyzed",
+  "symbols": [
+    {
+      "complexity": 1,
+      "kind": "function",
+      "name": "straight",
+      "nesting": 0,
+      "qualified_name": "straight",
+      "range": "1:1-4:2",
+      "signature": "function straight()"
+    },
+    {
+      "complexity": 3,
+      "kind": "function",
+      "name": "branches",
+      "nesting": 1,
+      "qualified_name": "branches",
+      "range": "6:1-15:2",
+      "signature": "function branches(a, b)"
+    },
+    {
+      "complexity": 5,
+      "kind": "function",
+      "name": "loops",
+      "nesting": 2,
+      "qualified_name": "loops",
+      "range": "17:1-28:2",
+      "signature": "function loops(items)"
+    },
+    {
+      "complexity": 5,
+      "kind": "function",
+      "name": "logic",
+      "nesting": 0,
+      "qualified_name": "logic",
+      "range": "30:1-33:2",
+      "signature": "function logic(a, b, c)"
+    },
+    {
+      "complexity": 4,
+      "kind": "function",
+      "name": "choose",
+      "nesting": 1,
+      "qualified_name": "choose",
+      "range": "35:1-50:2",
+      "signature": "function choose(kind)"
+    },
+    {
+      "complexity": 2,
+      "kind": "function",
+      "name": "callbacks",
+      "nesting": 1,
+      "qualified_name": "callbacks",
+      "range": "52:1-60:2",
+      "signature": "function callbacks(list)"
+    }
+  ]
+}

@@ -23,11 +23,12 @@ async function newProject(page: Parameters<typeof signUp>[0], label: string) {
   return { csrfToken, workspace, project: String(project.body?.id) };
 }
 
-test("an uploaded repository is inventoried by the worker", async ({ page }) => {
+test("an uploaded repository is analyzed by the worker", async ({ page }) => {
   const { csrfToken, workspace, project } = await newProject(page, "ingest");
   const archive = storedZip({
     "repo/README.md": "# Demo\n",
-    "repo/src/app.py": "print('hello')\n",
+    "repo/src/app.py": "def main():\n    print('hello')\n",
+    "repo/web/index.ts": "export const answer = 42;\n",
   });
 
   const accepted = await uploadArchive(
@@ -50,7 +51,18 @@ test("an uploaded repository is inventoried by the worker", async ({ page }) => 
     .toBe("succeeded");
   const detail = await callApi(page, "GET", `/api/v1/orgs/${workspace}/projects/${project}`);
   expect(detail.body).toMatchObject({
-    latest_snapshot: { status: "ready", stats: { files: 2, directories: 2, bytes: 22 } },
+    latest_snapshot: {
+      status: "ready",
+      adapter_versions: { python: { adapter: "1" }, ecmascript: { adapter: "1" } },
+      stats: {
+        files: 3,
+        directories: 3,
+        bytes: 64,
+        statuses: { analyzed: 2, skipped_unsupported: 1 },
+        languages: { markdown: 1, python: 1, typescript: 1 },
+        symbols: 2,
+      },
+    },
   });
 });
 

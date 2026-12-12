@@ -1,0 +1,313 @@
+{
+  "diagnostics": [
+    "scripts/migrate.py:1 error syntax_error",
+    "src/shop/orders_pb2.py:- info generated_file"
+  ],
+  "edges": [
+    "plugins/loader.py:1 from_import 'plugins' -> resolved plugins/registry.py ['registry']",
+    "scripts/report.py:1 import 'shop' -> resolved src/shop/__init__.py",
+    "scripts/report.py:2 import 'yaml' -> external yaml",
+    "scripts/report.py:3 from_import '' -> resolved scripts/migrate.py ['migrate']",
+    "src/shop/__init__.py:3 from_import 'models' -> resolved src/shop/models.py ['Order']",
+    "src/shop/models.py:3 from_import 'dataclasses' -> stdlib dataclasses ['dataclass', 'field']",
+    "src/shop/services/billing.py:3 import 'json' -> stdlib json",
+    "src/shop/services/billing.py:4 import 'logging' -> stdlib logging",
+    "src/shop/services/billing.py:6 import 'requests' -> external requests",
+    "src/shop/services/billing.py:8 import 'shop.models' -> resolved src/shop/models.py",
+    "src/shop/services/billing.py:9 from_import 'shop.services' -> resolved src/shop/services/tax.py ['tax']",
+    "src/shop/services/billing.py:10 from_import 'models' -> resolved src/shop/models.py ['Order']",
+    "tests/test_billing.py:1 from_import 'shop.models' -> resolved src/shop/models.py ['Order']",
+    "tests/test_billing.py:2 from_import 'shop.services.billing' -> resolved src/shop/services/billing.py ['charge']"
+  ],
+  "files": {
+    ".venv/lib/python3.14/site-packages/requests/__init__.py": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "python",
+      "size": 26,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    ".venv/pyvenv.cfg": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "size": 16,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    "README.md": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "markdown",
+      "size": 49,
+      "status": "skipped_unsupported",
+      "symbols": 0
+    },
+    "build/lib/shop/models.py": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "python",
+      "size": 22,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    "plugins/loader.py": {
+      "complexity": {
+        "max": 1,
+        "total": 1
+      },
+      "fan_in": 0,
+      "fan_out": 1,
+      "language": "python",
+      "lines": {
+        "blank": 2,
+        "code": 3,
+        "comment": 0
+      },
+      "module": "loader",
+      "size": 80,
+      "status": "analyzed",
+      "symbols": 1
+    },
+    "plugins/registry.py": {
+      "complexity": {
+        "max": 1,
+        "total": 1
+      },
+      "fan_in": 1,
+      "fan_out": 0,
+      "language": "python",
+      "lines": {
+        "blank": 2,
+        "code": 3,
+        "comment": 0
+      },
+      "module": "registry",
+      "size": 64,
+      "status": "analyzed",
+      "symbols": 2
+    },
+    "pyproject.toml": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "toml",
+      "size": 42,
+      "status": "skipped_unsupported",
+      "symbols": 0
+    },
+    "scripts/migrate.py": {
+      "fan_in": 1,
+      "fan_out": 0,
+      "language": "python",
+      "lines": {
+        "approximate": true,
+        "blank": 0,
+        "code": 1,
+        "comment": 0
+      },
+      "module": "migrate",
+      "size": 18,
+      "status": "parse_error",
+      "symbols": 0
+    },
+    "scripts/report.py": {
+      "complexity": {
+        "max": 1,
+        "total": 1
+      },
+      "fan_in": 0,
+      "fan_out": 2,
+      "language": "python",
+      "lines": {
+        "blank": 2,
+        "code": 5,
+        "comment": 0
+      },
+      "module": "report",
+      "size": 100,
+      "status": "analyzed",
+      "symbols": 1
+    },
+    "src/shop/__init__.py": {
+      "doc": "Shop: orders and billing.",
+      "fan_in": 1,
+      "fan_out": 1,
+      "language": "python",
+      "lines": {
+        "blank": 2,
+        "code": 2,
+        "comment": 1
+      },
+      "module": "shop",
+      "size": 80,
+      "status": "analyzed",
+      "symbols": 1
+    },
+    "src/shop/__pycache__/models.cpython-314.pyc": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "size": 14,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    "src/shop/models.py": {
+      "complexity": {
+        "max": 2,
+        "total": 3
+      },
+      "doc": "Domain models.",
+      "fan_in": 3,
+      "fan_out": 0,
+      "language": "python",
+      "lines": {
+        "blank": 7,
+        "code": 11,
+        "comment": 2
+      },
+      "module": "shop.models",
+      "size": 365,
+      "status": "analyzed",
+      "symbols": 5
+    },
+    "src/shop/orders_pb2.py": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "python",
+      "size": 77,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    "src/shop/services/__init__.py": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "python",
+      "lines": {
+        "blank": 0,
+        "code": 0,
+        "comment": 0
+      },
+      "module": "shop.services",
+      "size": 0,
+      "status": "analyzed",
+      "symbols": 0
+    },
+    "src/shop/services/billing.py": {
+      "complexity": {
+        "max": 2,
+        "total": 2
+      },
+      "doc": "Billing.",
+      "fan_in": 1,
+      "fan_out": 2,
+      "language": "python",
+      "lines": {
+        "blank": 6,
+        "code": 14,
+        "comment": 1
+      },
+      "module": "shop.services.billing",
+      "size": 529,
+      "status": "analyzed",
+      "symbols": 2
+    },
+    "src/shop/services/tax.py": {
+      "complexity": {
+        "max": 1,
+        "total": 1
+      },
+      "fan_in": 1,
+      "fan_out": 0,
+      "language": "python",
+      "lines": {
+        "blank": 2,
+        "code": 3,
+        "comment": 0
+      },
+      "module": "shop.services.tax",
+      "size": 84,
+      "status": "analyzed",
+      "symbols": 2
+    },
+    "tests/test_billing.py": {
+      "complexity": {
+        "max": 1,
+        "total": 1
+      },
+      "fan_in": 0,
+      "fan_out": 2,
+      "language": "python",
+      "lines": {
+        "blank": 2,
+        "code": 4,
+        "comment": 0
+      },
+      "module": "test_billing",
+      "size": 154,
+      "status": "analyzed",
+      "symbols": 1
+    }
+  },
+  "references": [
+    "plugins/loader.py::load -call-> plugins/registry.py::lookup [import_match] registry.lookup",
+    "src/shop/models.py::Order -decorator-> ? [unresolved] dataclass",
+    "src/shop/models.py::Order -base_class-> src/shop/models.py::Model [name_match] Model",
+    "src/shop/services/billing.py::charge -call-> src/shop/services/tax.py::compute [import_match] tax.compute",
+    "src/shop/services/billing.py::charge -call-> src/shop/models.py::Order [import_match] models.Order",
+    "tests/test_billing.py::test_charge_free_order -call-> src/shop/services/billing.py::charge [import_match] charge",
+    "tests/test_billing.py::test_charge_free_order -call-> src/shop/models.py::Order [import_match] Order"
+  ],
+  "status": "ok",
+  "summary": {
+    "bytes": 1720,
+    "diagnostics": 2,
+    "directories": 15,
+    "edges": 14,
+    "files": 17,
+    "languages": {
+      "markdown": 1,
+      "python": 13,
+      "toml": 1
+    },
+    "lines": {
+      "blank": 25,
+      "code": 46,
+      "comment": 4
+    },
+    "references": 7,
+    "resolutions": {
+      "external": 2,
+      "resolved": 9,
+      "stdlib": 3
+    },
+    "statuses": {
+      "analyzed": 9,
+      "parse_error": 1,
+      "skipped_ignored": 5,
+      "skipped_unsupported": 2
+    },
+    "symbols": 15,
+    "truncated": {
+      "diagnostics": 0,
+      "edges": 0,
+      "references": 0,
+      "symbols": 0
+    }
+  },
+  "symbols": [
+    "plugins/loader.py::load function exported",
+    "plugins/registry.py::_PLUGINS constant",
+    "plugins/registry.py::lookup function exported",
+    "scripts/report.py::main function exported",
+    "src/shop/__init__.py::__all__ variable",
+    "src/shop/models.py::Model class exported",
+    "src/shop/models.py::Model.validate method",
+    "src/shop/models.py::Order class exported",
+    "src/shop/models.py::Order.lines variable",
+    "src/shop/models.py::Order.total method",
+    "src/shop/services/billing.py::logger variable exported",
+    "src/shop/services/billing.py::charge function exported",
+    "src/shop/services/tax.py::RATE constant exported",
+    "src/shop/services/tax.py::compute function exported",
+    "tests/test_billing.py::test_charge_free_order function exported"
+  ]
+}

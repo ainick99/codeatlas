@@ -812,6 +812,13 @@ export interface components {
         };
         /** SnapshotOut */
         SnapshotOut: {
+            /**
+             * Adapter Versions
+             * @description Parser and grammar versions that produced the snapshot.
+             */
+            adapter_versions: {
+                [key: string]: unknown;
+            } | null;
             /** Analyzer Version */
             analyzer_version: string | null;
             /**
@@ -830,7 +837,7 @@ export interface components {
             id: string;
             /**
              * Stats
-             * @description Milestone 4: files, directories, bytes and skipped entries by reason.
+             * @description Results summary (schema version 2): files, directories, bytes, files by status and by language, line counts, symbol, edge, reference and diagnostic counts, edges by resolution, and rows left out when limits were reached. Snapshots from schema version 1 hold files, directories, bytes and skipped entries by reason.
              */
             stats: {
                 [key: string]: unknown;

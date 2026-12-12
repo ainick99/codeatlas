@@ -1,0 +1,261 @@
+{
+  "imports": [
+    {
+      "bindings": [
+        {
+          "imported": "Config",
+          "local": "Config"
+        }
+      ],
+      "col": 1,
+      "kind": "type_only_import",
+      "level": 0,
+      "line": 1,
+      "literal": true,
+      "names": [
+        "Config"
+      ],
+      "specifier": "./config"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "Theme",
+          "local": "Theme"
+        },
+        {
+          "imported": "palette",
+          "local": "palette"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 2,
+      "literal": true,
+      "names": [
+        "Theme",
+        "palette"
+      ],
+      "specifier": "./theme"
+    },
+    {
+      "bindings": [
+        {
+          "local": "fs"
+        }
+      ],
+      "col": 1,
+      "kind": "require",
+      "level": 0,
+      "line": 3,
+      "literal": true,
+      "specifier": "fs"
+    },
+    {
+      "col": 1,
+      "kind": "reexport",
+      "level": 0,
+      "line": 4,
+      "literal": true,
+      "names": [
+        "Options"
+      ],
+      "specifier": "./options"
+    }
+  ],
+  "lines": {
+    "blank": 9,
+    "code": 37,
+    "comment": 1
+  },
+  "references": [
+    {
+      "col": 32,
+      "kind": "base_class",
+      "line": 7,
+      "name": "Named",
+      "source": 0
+    },
+    {
+      "col": 39,
+      "kind": "base_class",
+      "line": 7,
+      "name": "Sized",
+      "source": 0
+    },
+    {
+      "col": 31,
+      "kind": "base_class",
+      "line": 32,
+      "name": "Model",
+      "source": 9
+    },
+    {
+      "col": 56,
+      "kind": "base_class",
+      "line": 32,
+      "name": "Shape",
+      "source": 9
+    },
+    {
+      "col": 63,
+      "kind": "base_class",
+      "line": 32,
+      "name": "Serializable",
+      "source": 9
+    },
+    {
+      "col": 3,
+      "kind": "decorator",
+      "line": 43,
+      "name": "memoize",
+      "source": 16
+    }
+  ],
+  "status": "analyzed",
+  "symbols": [
+    {
+      "doc": "A shape with sides.",
+      "exported": true,
+      "kind": "interface",
+      "name": "Shape",
+      "qualified_name": "Shape",
+      "range": "7:8-10:2",
+      "signature": "interface Shape extends Named, Sized<number>"
+    },
+    {
+      "exported": true,
+      "kind": "type_alias",
+      "name": "Pair",
+      "qualified_name": "Pair",
+      "range": "12:8-12:30",
+      "signature": "type Pair<T> = [T, T];"
+    },
+    {
+      "exported": true,
+      "kind": "enum",
+      "name": "Color",
+      "qualified_name": "Color",
+      "range": "14:8-17:2",
+      "signature": "enum Color"
+    },
+    {
+      "exported": true,
+      "kind": "namespace",
+      "name": "Geometry",
+      "qualified_name": "Geometry",
+      "range": "19:8-24:2",
+      "signature": "namespace Geometry"
+    },
+    {
+      "complexity": 1,
+      "exported": true,
+      "kind": "function",
+      "name": "perimeter",
+      "nesting": 0,
+      "parent": 3,
+      "qualified_name": "Geometry.perimeter",
+      "range": "20:10-22:4",
+      "signature": "function perimeter(shape: Shape): number"
+    },
+    {
+      "kind": "constant",
+      "name": "hidden",
+      "parent": 3,
+      "qualified_name": "Geometry.hidden",
+      "range": "23:9-23:19"
+    },
+    {
+      "kind": "namespace",
+      "name": "legacy-lib",
+      "qualified_name": "legacy-lib",
+      "range": "26:9-28:2",
+      "signature": "module \"legacy-lib\""
+    },
+    {
+      "exported": true,
+      "kind": "function",
+      "name": "legacy",
+      "parent": 6,
+      "qualified_name": "legacy-lib.legacy",
+      "range": "27:10-27:34",
+      "signature": "function legacy(): void;"
+    },
+    {
+      "kind": "function",
+      "name": "external",
+      "qualified_name": "external",
+      "range": "30:9-30:48",
+      "signature": "function external(value: string): void;"
+    },
+    {
+      "exported": true,
+      "kind": "class",
+      "name": "Base",
+      "qualified_name": "Base",
+      "range": "32:8-47:2",
+      "signature": "abstract class Base<T> extends Model implements Shape, Serializable<T>"
+    },
+    {
+      "kind": "method",
+      "name": "area",
+      "parent": 9,
+      "qualified_name": "Base.area",
+      "range": "33:3-33:26",
+      "signature": "abstract area(): number"
+    },
+    {
+      "kind": "variable",
+      "name": "sides",
+      "parent": 9,
+      "qualified_name": "Base.sides",
+      "range": "34:3-34:37",
+      "signature": "private readonly sides: number"
+    },
+    {
+      "kind": "variable",
+      "name": "name",
+      "parent": 9,
+      "qualified_name": "Base.name",
+      "range": "35:3-35:15",
+      "signature": "name: string"
+    },
+    {
+      "kind": "method",
+      "name": "convert",
+      "parent": 9,
+      "qualified_name": "Base.convert",
+      "range": "37:3-37:28",
+      "signature": "convert(value: string): T"
+    },
+    {
+      "kind": "method",
+      "name": "convert",
+      "parent": 9,
+      "qualified_name": "Base.convert",
+      "range": "38:3-38:28",
+      "signature": "convert(value: number): T"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "convert",
+      "nesting": 0,
+      "parent": 9,
+      "qualified_name": "Base.convert",
+      "range": "39:3-41:4",
+      "signature": "convert(value: string | number): T"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "describe",
+      "nesting": 0,
+      "parent": 9,
+      "qualified_name": "Base.describe",
+      "range": "43:3-46:4",
+      "signature": "describe(): string"
+    }
+  ]
+}

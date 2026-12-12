@@ -1,9 +1,11 @@
 """CodeAtlas static analysis library.
 
-Milestone 4 adds safe archive reading (``archive``), the sandbox entry point (``sandbox``) and the
-versioned results file (``results``). The language-neutral model and the Python and
-JavaScript/TypeScript adapters arrive in Milestone 5
-(docs/architecture/decisions/0011-static-analysis-engine.md).
+- ``archive``: safe reading of untrusted ZIP archives (ADR-0010).
+- ``model``: the language-neutral analysis model; ``classify``: what each entry is.
+- ``adapters``: Python (``ast``) and JavaScript/TypeScript (tree-sitter) parsers (ADR-0011).
+- ``resolvers``: import resolution against the archive's own files and configuration.
+- ``engine``: the pipeline; ``results``: the versioned results file; ``sandbox``: the child
+  process entry point.
 
 This package must never import the backend, a web framework or a database driver; an
 import-linter contract in the root pyproject.toml enforces that.

@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Draft for owner review (Milestone 1) |
 | **Date** | 2026-12-11 |
-| **Related** | [PRD](../product/PRD.md) · [Data model](DATA_MODEL.md) · [Threat model](THREAT_MODEL.md) · [ADRs](decisions/) |
+| **Related** | [PRD](../product/PRD.md) · [Data model](DATA_MODEL.md) · [Threat model](THREAT_MODEL.md) · [Analysis engine](ANALYSIS.md) · [ADRs](decisions/) |
 
 This document describes the target architecture for the MVP and the boundaries that later
 milestones extend. Decisions with alternatives and trade-offs live in the ADRs; this document
@@ -245,11 +245,11 @@ Key properties:
 5. **Determinism.** The sandbox sorts its traversal, assigns stable symbol keys and writes canonical
    JSON; the worker stores a SHA-256 digest of the results with the snapshot.
 
-Milestone 4 implements this flow up to the inventory: the sandbox reads every entry with counted
-bytes and writes a versioned results file listing each file's path, size and SHA-256 or the reason
-it was skipped; the worker validates it and records the counts on the snapshot. The parsers join
-the same sandbox run in Milestone 5; storing file contents as blobs and the result rows with `COPY`
-arrive with snapshot persistence in Milestone 6.
+Milestones 4 and 5 implement this flow up to the results: the sandbox reads every entry with
+counted bytes, classifies, parses and resolves it, and writes results schema version 2
+([ANALYSIS](ANALYSIS.md)); the worker validates the whole file and records its summary, digest and
+parser versions on the snapshot (`partial` when result limits were reached). Storing file contents
+as blobs and the result rows with `COPY` arrive with snapshot persistence in Milestone 6.
 
 ## 7. Background jobs
 
@@ -374,17 +374,24 @@ with a sniffable content type ([THREAT_MODEL](THREAT_MODEL.md), T-WEB-3).
 
 ### 9.2 Adapter contract
 
+As implemented in Milestone 5 (`codeatlas_analysis.adapters` and `.resolvers`):
+
 ```python
-class LanguageAdapter(Protocol):
-    name: str  # "python" or "ecmascript"
-    version: str  # part of the analyzer version recorded on every snapshot
-
-    def languages_for(self, path: str) -> Language | None: ...
-    def analyze(self, source: SourceFile) -> FileAnalysis: ...  # pure: no I/O, no globals
+# Each adapter module has NAME and VERSION (recorded with every snapshot) and a pure function
+# of newline-normalized text, with no I/O. Python:
+def analyze(text: str) -> FileAnalysis: ...
 
 
-class ImportResolver(Protocol):
-    def resolve(self, raw: RawImport, index: RepositoryIndex) -> Resolution: ...
+# JavaScript/TypeScript; grammar is "javascript", "typescript" or "tsx":
+def analyze(text: str, grammar: str) -> FileAnalysis: ...
+
+
+# EcmascriptResolver(paths, directories, configs) has the same resolve method.
+class PythonResolver:
+    def __init__(self, paths: Iterable[str], directories: frozenset[str]) -> None: ...
+
+    # One import becomes one or more edges.
+    def resolve(self, source: str, raw: RawImport) -> list[Outcome]: ...
 ```
 
 Adapters are pure functions of their input, which makes golden-file tests straightforward and
@@ -556,7 +563,7 @@ flowchart LR
 | PostgreSQL unavailable | Connection errors, readiness | API answers 503; workers back off | "Temporarily unavailable, try again" |
 | Object storage unavailable | Put/get errors | Upload answers 503 and commits nothing; jobs retry | Retry prompt |
 | Worker crashes mid-job | Lease expiry | Reaper re-queues the job; the uncommitted transaction left no rows | Job resumes |
-| Sandbox exceeds time or memory | Timeout, exit status | Job fails without retry (`ANALYSIS_TIMEOUT`, `ANALYSIS_RESOURCE_LIMIT`) | Error with code and limits |
+| Sandbox exceeds time or memory | Timeout, exit status | Timeout: the job fails without retry (`analysis_timeout`). Memory or a crash: the child exits abnormally and the job is retried (`analysis_crashed`) until its attempts run out | Error with code and limits |
 | One file fails to parse | Adapter diagnostic | Analysis continues | Diagnostics list |
 | Results exceed caps | Worker validation | Snapshot stored as partial with `RESULT_LIMIT_REACHED` | Partial-result banner |
 | Temp disk full | `OSError` | Transient failure, retried later; logged for operators | Delayed result |
@@ -607,7 +614,7 @@ Versions were read from the npm registry, PyPI, Docker Hub and official release 
 | ~~ESLint 10 vs. 9~~ Resolved in Milestone 2: ESLint 10.16 runs cleanly with `eslint-config-next` 16.5.1; three plugins still declare peers only up to ESLint 9 (documented warning) | 2 |
 | ~~`Secure` and `__Host-` cookies on `http://localhost`~~ Verified in Milestone 3 for Chromium (Microsoft Edge) by the end-to-end tests; Firefox and Safari not checked yet | 3 |
 | ~~Row-level security policy details~~ Written and tested in Milestone 3 ([DATA_MODEL §3.2](DATA_MODEL.md#32-enforcement-layers)); their performance on large analysis tables remains | 3, 6 |
-| tree-sitter cancellation options for pathological inputs | 5 |
+| ~~tree-sitter cancellation options for pathological inputs~~ Not needed in Milestone 5: parsed files are capped at 1 MiB, pathological inputs (deep nesting, long operator chains, garbage) parse in well under a second in the tests, and the worker's wall-clock timeout bounds the whole run | 5 |
 | Upload streaming through Caddy and FastAPI at the 50 MiB limit | 4 |
 | Anthropic API details (model, structured outputs, refusal handling, data retention terms) against live documentation | 8 |
 | GitHub App permissions, webhook validation, archive download API | 9 |

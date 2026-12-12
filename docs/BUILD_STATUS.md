@@ -4,12 +4,15 @@
 > [`CODEATLAS_BUILD_PLAN.md`](../CODEATLAS_BUILD_PLAN.md). Update this file at the
 > end of every milestone and before any long pause or context reset.
 
-**Last updated:** 2026-12-11
-**Current state:** Milestone 4 (Prompt 4 — projects, secure ZIP ingestion, job queue) complete,
-verified, reviewed and **approved by the owner on 2026-12-11** (decisions in §5 accepted, commit
-approved); committed locally. Milestone 5 (analysis model and parser adapters) is next.
+**Last updated:** 2026-12-12
+**Current state:** Milestone 5 (Prompt 5 — static analysis engine) complete, verified and
+**approved by the owner on 2026-12-12** (all decisions in §5 accepted, commit approved); committed
+locally. Milestone 6 (search, graph model and impact analysis foundations) is next, after the
+owner's go-ahead.
 **Product features implemented:** accounts, sessions, account recovery, workspaces, members and
-roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
+roles, projects, secure ZIP uploads and background analysis of Python and JavaScript/TypeScript, as
+an API ([endpoints](api/README.md)); analysis results are summarized on snapshots and become
+queryable in Milestone 6; no product UI yet (Milestone 7).
 
 ---
 
@@ -17,11 +20,11 @@ roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 
 | Item | State |
 |---|---|
-| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2) and the Milestone 3 commit; nothing pushed; no remote |
+| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4) and the Milestone 5 commit; nothing pushed; no remote |
 | Product and architecture docs | PRD, system design, data model, threat model, 17 ADRs (all accepted) |
 | Web app (`apps/web`) | Next.js 16.5.1 foundation page, health route, typed API client (now covering auth, account and workspace endpoints), unit tests, 7 E2E tests |
 | Backend (`apps/backend`) | FastAPI app (health, readiness incl. migration check, request IDs, problem+json documented in OpenAPI, security headers, structured logs); `identity` (Argon2id passwords and policy, server-side sessions, CSRF tokens, rate limits and progressive delays, reset and verification tokens, email outbox, security events); `tenancy` (workspaces, memberships, role matrix); `audit` (append-only events); Alembic migration `0001` with forced row-level security, a last-owner trigger and least-privilege grants; worker delivering the email outbox |
-| Analysis library (`analysis`) | Package skeleton (engine arrives in Milestone 5) |
+| Analysis library (`analysis`) | `codeatlas-analysis` 0.2.0: archive reader, language-neutral model, Python (`ast`) and JavaScript/TypeScript (tree-sitter 0.27.0; grammars 0.25.0 and 0.23.2) adapters, resolvers, pipeline, results schema version 2, sandbox entry point ([ANALYSIS](architecture/ANALYSIS.md)) |
 | Infrastructure (`infra/`) | Backend Dockerfile, Compose stack (PostgreSQL 18.7, one-off `migrate`, Mailpit, Caddy, API, worker, tools), Caddyfile |
 | Tooling | uv workspace and lockfile; pnpm workspace and lockfile; Ruff, mypy, pytest, import-linter, Prettier, ESLint, Vitest, Playwright, gitleaks config |
 | CI | `.github/workflows/ci.yml` (python, web, api-contract, e2e, security jobs; python job now provisions the database roles), validated with actionlint, **not run** (no remote) |
@@ -76,6 +79,9 @@ roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 | R19 | A container run hung for about 3 hours while the machine slept (Docker's VM was suspended), then finished normally | Observed in Milestone 3 during migration autogeneration; no data affected. Long runs are watched and rerun if needed |
 | R20 | FastAPI 0.167 keeps included routers unflattened in `app.routes` | **Resolved:** the isolation meta-test reads workspace routes from the OpenAPI document |
 | R22 | The machine slept during a test run (as in R19); the run resumed and passed | Observed again in Milestone 4; nothing lost. Long runs are rerun or checked after resuming |
+| R23 | A crash inside tree-sitter's C code (memory corruption on crafted input) ends the sandbox child, so the whole analysis is retried and then fails, rather than skipping one file | Accepted by the owner on 2026-12-12 (§5): the child is isolated and limited (ADR-0010); isolating each file in its own process would multiply the cost. Revisit with the dedicated sandbox container in Milestone 11 |
+| R24 | tree-sitter-typescript 0.23.2 rejects some valid TypeScript (seen: `import()` types in construct signatures of a `.d.ts`) | Mitigated: such files get `parse_error` with the symbols recovered, and the diagnostic names parser limits, not the user's code; documented in ANALYSIS §6. Revisit when a newer grammar is released |
+| R25 | Docker Desktop stopped during the Milestone 5 session (no processes left; cause unknown) | Restarted; the stack came back healthy with its data. Docker's disk image is still on C: |
 | R21 | Migration `0001` was revised before its first commit, so a database built from an earlier draft no longer matches it | **Resolved locally:** the dev database was recreated. Rule added to DATA_MODEL §9: committed migrations are never edited |
 
 ## 4. Execution plan (gated milestones)
@@ -87,7 +93,7 @@ roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 | 2 | 2 | Monorepo foundation, tooling, Compose, health endpoints, CI | §6 Milestone 2 | Done (committed as `f9538ad` on 2026-12-11) |
 | 3 | 3 | Schema and migrations, auth, workspaces, roles, RLS | Isolation, role and session tests pass | Done (approved and committed 2026-12-11) |
 | 4 | 4 | Projects, secure ZIP ingestion, PostgreSQL job queue | Adversarial-archive, queue, isolation tests | Done (approved and committed 2026-12-11) |
-| 5 | 5 | Analysis model, sandbox, Python then JS/TS adapters | Golden-file tests incl. malformed sources | Next |
+| 5 | 5 | Analysis model, sandbox, Python then JS/TS adapters | Golden-file tests incl. malformed sources | Done (approved and committed 2026-12-12) |
 | 6 | 6 | Snapshot persistence; tree, search, graph, summary APIs; impact v1 | Graph correctness, pagination, isolation | Pending |
 | 7 | 7 | Product UI on real APIs | Component and E2E tests | Pending |
 | 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Pending |
@@ -95,6 +101,44 @@ roles, as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 | 9–15 | 9–15 | GitHub, teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Approved by the owner on 2026-12-12 (Milestone 5)
+
+The owner approved all recommendations and the commit.
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Reference confidence values are `name_match`, `import_match` and `unresolved` instead of the planned `exact` and `name_match`: no name-based match is exact, and unmatched bases and decorators stay visible. DATA_MODEL §4.4 updated | Accepted |
+| 2 | The hotspot ranking (complexity combined with size) moves from the analyzer to the Milestone 6 query layer; the analyzer records the inputs (complexity, nesting, lines, fan-in and fan-out) | Accepted |
+| 3 | A tree-sitter crash fails the whole analysis (R23) instead of one file | Accepted for now; revisit in Milestone 11 |
+| 4 | Snapshots made in Milestone 4 keep their schema 1 summary; nothing is backfilled (re-upload to get the new analysis) | Accepted: development data only |
+| 5 | Commit Milestone 5 | Committed locally; not pushed |
+
+Docker's disk image move (approved in Milestone 4) is still pending: Docker Desktop's window
+didn't accept automated input, so it needs the owner's clicks (Settings → Resources → Advanced →
+Disk image location → `D:\DockerDesktopData` → Apply & restart).
+
+### Implementation choices made in Milestone 5 (within ADR-0011)
+
+- Results schema version 2 stores symbols, edges, references and diagnostics as tables of rows
+  under fixed column lists: compact, and one-to-one with the Milestone 6 tables. The worker
+  recomputes the whole summary from the rows and rejects any mismatch.
+- Files are analyzed as they're read and their bytes dropped, so the sandbox's memory holds results,
+  not the repository.
+- Dependency, build and environment folders are invisible to import resolution, so a vendored or
+  built copy can't turn an external import into a resolved one; generated and minified files stay
+  resolvable because code imports them.
+- Columns are 1-based characters, not bytes; ends are exclusive; decorated definitions start at
+  their first decorator.
+- Python lists a name assigned several times once (first assignment); module-level `const` in
+  JavaScript/TypeScript is `constant`; JSX elements with a capitalized or dotted name count as
+  calls (component use).
+- Rows over the limits are dropped from the end of each table in a fixed order, so parents always
+  precede children and the snapshot is marked `partial`.
+- tree-sitter and its grammars are pinned to minor versions and recorded with every snapshot
+  (migration `0003`, `adapter_versions`); the analyzer version is the package version (0.2.0).
+- Golden files are regenerated only on request (`CODEATLAS_UPDATE_GOLDEN=1`) and reviewed line by
+  line; fixture content that `.gitignore` would exclude is added to the archives by the tests.
 
 ### Approved by the owner on 2026-12-11 (Milestone 4)
 
@@ -187,9 +231,64 @@ Milestone 1 threat model and is unchanged.
 |---|---|---|
 | License: MIT, Apache-2.0, or all rights reserved | Before publishing | MIT, for a public portfolio repository |
 | Node runtime update | Soon (security) | Node 26 LTS |
-| Docker disk location or C: space | Before Milestone 4 (larger test fixtures) | Move Docker's disk image to D: |
+| Docker disk location or C: space | Approved in Milestone 4; still to be done (owner's clicks, see above) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
+
+### Milestone 5 — Static analysis engine (2026-12-12)
+
+**Built:** the language-neutral model; classification (languages, ignored folders, binary,
+minified and generated files); decoding with PEP 263 and newline normalization; the Python adapter
+(`ast` and `tokenize`) and the JavaScript/TypeScript adapter (tree-sitter JavaScript, TypeScript
+and TSX grammars), both iterative; Python and JavaScript/TypeScript resolvers (source roots,
+relative imports, submodule splitting; extension and `index` probing, `paths`, `baseUrl`, relative
+`extends`, workspace packages, Node built-ins); approximate references; line counts, complexity,
+nesting, fan-in and fan-out; the pipeline inside the existing sandbox run; results schema version 2
+with row limits, a byte budget and strict worker-side validation; snapshots marked `partial` when
+limits are reached; migration `0003` (`adapter_versions`); the API exposes the new summary and
+versions. Documentation: [ANALYSIS](architecture/ANALYSIS.md) (with parser limitations), and
+updates to DATA_MODEL, SYSTEM_DESIGN, THREAT_MODEL, the API README and LOCAL_DEVELOPMENT.
+
+**Verification performed (real results, final state):**
+
+| Check | Command | Result |
+|---|---|---|
+| One entry point | `pnpm check` | Exit code 0 |
+| Python formatting, lint, types | `ruff format --check`, `ruff check`, `python -m mypy` (strict) | Pass; no issues in 124 source files |
+| Module contracts | `lint-imports` (container) | 2 kept, 0 broken |
+| Python tests | `pnpm test:py` (container) | **510 passed** (377 before this milestone), none skipped |
+| Coverage | `pytest --cov --cov-branch` on `analysis/tests` | Analysis package 93% branch (adapters 90% and 96%, resolvers 89% and 97%, engine 95%; the sandbox CLI shows 60% because it runs in a child process coverage doesn't follow) |
+| Golden files (AC-7) | `test_*_adapter.py`, `test_engine.py` | 11 adapter fixtures and 2 sample repositories match their golden files; every golden file was reviewed by hand against its source |
+| Malformed and pathological input (FR-ANL-6) | Adapter and engine tests | Syntax errors, undecodable files, bad coding cookies, null bytes, binary content, deep nesting, long operator chains, an adapter defect and a parser recursion limit each stay within their file |
+| Determinism (AC-8) | `test_the_same_input_gives_the_same_digest` | Identical digests across runs and across reversed ZIP entry order |
+| Results validation (T-ANL-4) | `test_results_and_sandbox.py` | 33 kinds of tampered results refused; partial results and the byte budget accepted only when consistent |
+| Hostile code (T-ANL-1) | `test_hostile_code_is_parsed_never_run` | Python, `setup.py`, `.pth`, Node.js and `postinstall` code that would leave files when run leaves none |
+| Configuration escape (T-ANL-5) | `test_configuration_never_reaches_outside_the_archive` | `extends`, `baseUrl` and `paths` pointing outside are ignored |
+| Worker end to end | `test_jobs_and_worker.py` | Real sandbox run records the summary and parser versions; over-limit results make a `partial` snapshot |
+| Migrations on the dev database | `pnpm infra:up` | `Running upgrade 0002 -> 0003`; readiness 200 with migrations at head |
+| Web | `pnpm check:web` | Pass |
+| API contract | `pnpm openapi` | Regenerated; snapshots gain `adapter_versions` |
+| End to end | `playwright test`, Edge | **9 passed**; the upload test now asserts symbols from a Python and a TypeScript file and the recorded parser versions |
+| Real code | `.data/scratch/corpus.py` in the tools container | CPython 3.14 standard library: 652 files in 20.9 s; `happy-dom`: 1,832 files in 8.4 s; `react-dom`: 38 files in 7.7 s; all results valid (ANALYSIS §7) |
+| Secrets | gitleaks 8.30.1 `dir` | No leaks found (after replacing an example key in the API README that matched the generic rule) |
+| Python advisories | pip-audit 2.10.1 on `uv export` (container) | No known vulnerabilities in 53 packages, including the three new tree-sitter packages |
+| JavaScript dependencies | `pnpm-lock.yaml` | Unchanged (no new JavaScript dependencies) |
+| Docs | Link check | 144 relative links and anchors resolve |
+
+**Defects found and fixed during the milestone:** resolution saw ignored folders (a `.venv` copy of
+a package would have made its import "resolved", a `build/` copy ambiguous); a `rot13` coding
+cookie raised `LookupError` past the decoder; TypeScript method decorators (siblings, not children,
+in that grammar) and dotted JSX components were missed; three crafted inputs (`declare module ""`,
+`import "node:"`, a 300-character Python module name) could have produced results the worker
+rejects, failing the whole analysis; a tuple combined with `|` in an `isinstance` check (accepted by
+mypy, rejected at run time); fixture folders that `.gitignore` excludes would never have reached CI;
+the parse-error message blamed users' code for parser limits; the system design's failure table
+named a nonexistent error code. Each has a test or a doc fix.
+
+**Not run or not verified:** GitHub Actions (no remote); E2E with Playwright's bundled Chromium;
+analysis on macOS or native Windows Python (Smart App Control blocks native extensions; the
+containers are Linux); performance at the PRD §9 limits (Milestone 12); per-file result rows in the
+database (Milestone 6).
 
 ### Milestone 4 — Projects, secure ZIP ingestion and the job queue (2026-12-11)
 
@@ -333,10 +432,10 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 ## 7. Next actions
 
-1. Owner (recommended): update Node to 26 LTS; move Docker's disk image to D: before Milestone 4
-   (13.9 GB left on C:); choose a license before anything is published.
-2. Owner: review Milestone 4; decide the items in §5 (including moving Docker's disk image to D:);
-   approve committing it.
-3. Claude, Milestone 5 (after approval): the language-neutral analysis model; Python and
-   JavaScript/TypeScript adapters inside the existing sandbox run; golden-file tests including
-   malformed sources; results schema version 2.
+1. Owner: give the go-ahead for Milestone 6.
+2. Owner: move Docker's disk image to D: (§5) when convenient; update Node to 26 LTS; choose a
+   license before anything is published.
+3. Claude, Milestone 6 (after the go-ahead): persist snapshot files, symbols, edges, references and
+   diagnostics (`COPY` in one transaction); tree, symbol search, symbol and module detail, graph
+   and summary APIs with pagination and tenant scoping; a versioned graph schema; first-pass
+   change impact; the hotspot ranking.

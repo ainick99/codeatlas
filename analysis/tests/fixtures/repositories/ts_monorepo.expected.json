@@ -1,0 +1,292 @@
+{
+  "diagnostics": [
+    "packages/broken-config/tsconfig.json:- warning config_unreadable",
+    "src/broken.ts:7 error syntax_error",
+    "src/vendor.min.js:- info minified_file"
+  ],
+  "edges": [
+    "src/broken.ts:1 import './utils/math' -> resolved src/utils/math.ts ['add']",
+    "src/components/Button.tsx:1 import '../utils/math' -> resolved src/utils/math.ts ['square']",
+    "src/components/index.ts:1 reexport './Button' -> resolved src/components/Button.tsx ['Button', 'IconButton']",
+    "src/index.ts:1 import 'node:fs' -> stdlib fs ['readFileSync']",
+    "src/index.ts:2 import 'path' -> stdlib path ['default']",
+    "src/index.ts:3 import 'react' -> external react ['default']",
+    "src/index.ts:4 import './utils/math.js' -> resolved src/utils/math.ts ['add', 'Calculator']",
+    "src/index.ts:5 type_only_import './types' -> resolved src/types.ts ['Shape']",
+    "src/index.ts:6 import '@app/components' -> resolved src/components/index.ts ['Button']",
+    "src/index.ts:7 import '@acme/ui' -> resolved packages/ui/src/index.ts ['theme']",
+    "src/index.ts:8 side_effect_import './polyfills' -> unresolved - (No matching file in the archive.)",
+    "src/index.ts:10 reexport './types' -> resolved src/types.ts ['*']",
+    "src/index.ts:15 dynamic_import '' -> dynamic - (The specifier isn't a string literal.)",
+    "src/legacy.cjs:1 require './utils/math' -> resolved src/utils/math.ts",
+    "src/legacy.cjs:2 require 'lodash' -> external lodash"
+  ],
+  "files": {
+    "dist/bundle.js": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "javascript",
+      "size": 22,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    "node_modules/react/index.js": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "javascript",
+      "size": 21,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    "node_modules/react/package.json": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "json",
+      "size": 37,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    "package.json": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "json",
+      "size": 76,
+      "status": "skipped_unsupported",
+      "symbols": 0
+    },
+    "packages/broken-config/tsconfig.json": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "json",
+      "size": 22,
+      "status": "skipped_unsupported",
+      "symbols": 0
+    },
+    "packages/ui/package.json": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "json",
+      "size": 79,
+      "status": "skipped_unsupported",
+      "symbols": 0
+    },
+    "packages/ui/src/index.ts": {
+      "fan_in": 1,
+      "fan_out": 0,
+      "language": "typescript",
+      "lines": {
+        "blank": 0,
+        "code": 1,
+        "comment": 0
+      },
+      "module": "packages/ui/src",
+      "size": 40,
+      "status": "analyzed",
+      "symbols": 1
+    },
+    "src/broken.ts": {
+      "complexity": {
+        "max": 1,
+        "total": 1
+      },
+      "fan_in": 0,
+      "fan_out": 1,
+      "language": "typescript",
+      "lines": {
+        "blank": 2,
+        "code": 5,
+        "comment": 0
+      },
+      "module": "src/broken",
+      "size": 121,
+      "status": "parse_error",
+      "symbols": 1
+    },
+    "src/components/Button.tsx": {
+      "complexity": {
+        "max": 1,
+        "total": 2
+      },
+      "fan_in": 1,
+      "fan_out": 1,
+      "language": "typescript",
+      "lines": {
+        "blank": 3,
+        "code": 8,
+        "comment": 0
+      },
+      "module": "src/components/Button",
+      "size": 302,
+      "status": "analyzed",
+      "symbols": 3
+    },
+    "src/components/index.ts": {
+      "fan_in": 1,
+      "fan_out": 1,
+      "language": "typescript",
+      "lines": {
+        "blank": 0,
+        "code": 1,
+        "comment": 0
+      },
+      "module": "src/components",
+      "size": 47,
+      "status": "analyzed",
+      "symbols": 0
+    },
+    "src/index.ts": {
+      "complexity": {
+        "max": 1,
+        "total": 1
+      },
+      "fan_in": 0,
+      "fan_out": 4,
+      "language": "typescript",
+      "lines": {
+        "blank": 2,
+        "code": 16,
+        "comment": 0
+      },
+      "module": "src",
+      "size": 588,
+      "status": "analyzed",
+      "symbols": 1
+    },
+    "src/legacy.cjs": {
+      "complexity": {
+        "max": 1,
+        "total": 1
+      },
+      "fan_in": 0,
+      "fan_out": 1,
+      "language": "javascript",
+      "lines": {
+        "blank": 2,
+        "code": 6,
+        "comment": 0
+      },
+      "module": "src/legacy",
+      "size": 212,
+      "status": "analyzed",
+      "symbols": 2
+    },
+    "src/types.ts": {
+      "fan_in": 1,
+      "fan_out": 0,
+      "language": "typescript",
+      "lines": {
+        "blank": 2,
+        "code": 7,
+        "comment": 0
+      },
+      "module": "src/types",
+      "size": 141,
+      "status": "analyzed",
+      "symbols": 3
+    },
+    "src/utils/math.ts": {
+      "complexity": {
+        "max": 1,
+        "total": 4
+      },
+      "doc": "Arithmetic helpers.",
+      "fan_in": 4,
+      "fan_out": 0,
+      "language": "typescript",
+      "lines": {
+        "blank": 5,
+        "code": 14,
+        "comment": 1
+      },
+      "module": "src/utils/math",
+      "size": 376,
+      "status": "analyzed",
+      "symbols": 6
+    },
+    "src/vendor.min.js": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "javascript",
+      "size": 40,
+      "status": "skipped_ignored",
+      "symbols": 0
+    },
+    "tsconfig.json": {
+      "fan_in": 0,
+      "fan_out": 0,
+      "language": "json",
+      "size": 226,
+      "status": "skipped_unsupported",
+      "symbols": 0
+    }
+  },
+  "references": [
+    "src/broken.ts::before -call-> src/utils/math.ts::add [import_match] add",
+    "src/components/Button.tsx::Button -call-> src/utils/math.ts::square [import_match] square",
+    "src/components/Button.tsx::IconButton -call-> src/components/Button.tsx::Button [name_match] Button",
+    "src/index.ts::main -call-> src/utils/math.ts::Calculator [import_match] Calculator",
+    "src/index.ts::main -call-> src/utils/math.ts::add [import_match] add",
+    "src/legacy.cjs::legacyTotal -call-> src/utils/math.ts::add [import_match] add",
+    "src/types.ts::Polygon -base_class-> src/types.ts::Shape [name_match] Shape",
+    "src/utils/math.ts::square -call-> src/utils/math.ts::multiply [name_match] multiply",
+    "src/utils/math.ts::Calculator.push -call-> src/utils/math.ts::add [name_match] add"
+  ],
+  "status": "ok",
+  "summary": {
+    "bytes": 2350,
+    "diagnostics": 3,
+    "directories": 10,
+    "edges": 15,
+    "files": 16,
+    "languages": {
+      "javascript": 4,
+      "json": 5,
+      "typescript": 7
+    },
+    "lines": {
+      "blank": 16,
+      "code": 58,
+      "comment": 1
+    },
+    "references": 9,
+    "resolutions": {
+      "dynamic": 1,
+      "external": 2,
+      "resolved": 9,
+      "stdlib": 2,
+      "unresolved": 1
+    },
+    "statuses": {
+      "analyzed": 7,
+      "parse_error": 1,
+      "skipped_ignored": 4,
+      "skipped_unsupported": 4
+    },
+    "symbols": 17,
+    "truncated": {
+      "diagnostics": 0,
+      "edges": 0,
+      "references": 0,
+      "symbols": 0
+    }
+  },
+  "symbols": [
+    "packages/ui/src/index.ts::theme constant exported",
+    "src/broken.ts::before function exported",
+    "src/components/Button.tsx::ButtonProps type_alias",
+    "src/components/Button.tsx::Button function exported",
+    "src/components/Button.tsx::IconButton function exported",
+    "src/index.ts::main function exported",
+    "src/legacy.cjs::lodash constant",
+    "src/legacy.cjs::legacyTotal function",
+    "src/types.ts::Shape interface exported",
+    "src/types.ts::Polygon interface exported",
+    "src/types.ts::Sides type_alias exported",
+    "src/utils/math.ts::add function exported",
+    "src/utils/math.ts::square function exported",
+    "src/utils/math.ts::multiply function",
+    "src/utils/math.ts::Calculator class exported",
+    "src/utils/math.ts::Calculator.total variable",
+    "src/utils/math.ts::Calculator.push method"
+  ]
+}

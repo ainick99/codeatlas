@@ -1,0 +1,129 @@
+{
+  "lines": {
+    "blank": 20,
+    "code": 51,
+    "comment": 0
+  },
+  "references": [
+    {
+      "col": 41,
+      "kind": "call",
+      "line": 38,
+      "name": "len",
+      "source": 5
+    }
+  ],
+  "status": "analyzed",
+  "symbols": [
+    {
+      "complexity": 1,
+      "exported": true,
+      "kind": "function",
+      "name": "straight",
+      "nesting": 0,
+      "qualified_name": "straight",
+      "range": "1:1-2:13",
+      "signature": "def straight()"
+    },
+    {
+      "complexity": 3,
+      "exported": true,
+      "kind": "function",
+      "name": "branches",
+      "nesting": 1,
+      "qualified_name": "branches",
+      "range": "5:1-11:17",
+      "signature": "def branches(a, b)"
+    },
+    {
+      "complexity": 3,
+      "exported": true,
+      "kind": "function",
+      "name": "loops",
+      "nesting": 2,
+      "qualified_name": "loops",
+      "range": "14:1-19:13",
+      "signature": "def loops(items)"
+    },
+    {
+      "complexity": 3,
+      "exported": true,
+      "kind": "function",
+      "name": "boolean",
+      "nesting": 0,
+      "qualified_name": "boolean",
+      "range": "22:1-23:24",
+      "signature": "def boolean(a, b, c)"
+    },
+    {
+      "complexity": 3,
+      "exported": true,
+      "kind": "function",
+      "name": "handlers",
+      "nesting": 1,
+      "qualified_name": "handlers",
+      "range": "26:1-34:13",
+      "signature": "def handlers()"
+    },
+    {
+      "complexity": 5,
+      "exported": true,
+      "kind": "function",
+      "name": "comprehension",
+      "nesting": 0,
+      "qualified_name": "comprehension",
+      "range": "37:1-38:67",
+      "signature": "def comprehension(rows)"
+    },
+    {
+      "complexity": 2,
+      "exported": true,
+      "kind": "function",
+      "name": "conditional_expression",
+      "nesting": 0,
+      "qualified_name": "conditional_expression",
+      "range": "41:1-42:25",
+      "signature": "def conditional_expression(a)"
+    },
+    {
+      "complexity": 3,
+      "exported": true,
+      "kind": "function",
+      "name": "matching",
+      "nesting": 1,
+      "qualified_name": "matching",
+      "range": "45:1-52:21",
+      "signature": "def matching(command)"
+    },
+    {
+      "complexity": 4,
+      "exported": true,
+      "kind": "function",
+      "name": "nested",
+      "nesting": 2,
+      "qualified_name": "nested",
+      "range": "55:1-60:15",
+      "signature": "def nested(a)"
+    },
+    {
+      "complexity": 2,
+      "exported": true,
+      "kind": "function",
+      "name": "outer",
+      "nesting": 1,
+      "qualified_name": "outer",
+      "range": "63:1-71:17",
+      "signature": "def outer()"
+    },
+    {
+      "complexity": 2,
+      "kind": "function",
+      "name": "inner",
+      "nesting": 1,
+      "parent": 9,
+      "qualified_name": "outer.inner",
+      "range": "67:5-69:17",
+      "signature": "def inner(b)"
+    }
+  ]
+}

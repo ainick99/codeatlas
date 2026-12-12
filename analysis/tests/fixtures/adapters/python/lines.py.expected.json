@@ -1,0 +1,29 @@
+{
+  "doc": "Module docstring.",
+  "lines": {
+    "blank": 6,
+    "code": 4,
+    "comment": 7
+  },
+  "status": "analyzed",
+  "symbols": [
+    {
+      "exported": true,
+      "kind": "constant",
+      "name": "VALUE",
+      "qualified_name": "VALUE",
+      "range": "8:1-10:14"
+    },
+    {
+      "complexity": 1,
+      "doc": "Single-quoted docstring.",
+      "exported": true,
+      "kind": "function",
+      "name": "documented",
+      "nesting": 0,
+      "qualified_name": "documented",
+      "range": "13:1-17:17",
+      "signature": "def documented()"
+    }
+  ]
+}

@@ -26,8 +26,8 @@ Details: [product requirements](docs/product/PRD.md).
 | Security | Argon2id passwords with a NIST-style policy, server-side sessions in `HttpOnly` cookies, CSRF tokens plus Fetch Metadata checks, rate limits in PostgreSQL, security and audit events, tenant isolation enforced by the API and by forced row-level security, least-privilege database roles |
 | Database | PostgreSQL 18 with Alembic migrations, applied by a one-off `migrate` container |
 | Projects and ingestion | Projects, ZIP uploads streamed under a size limit with idempotent retries, two lines of archive checks against traversal, bombs, links, lying headers and malformed archives, archive retention and purges |
-| Worker | A PostgreSQL job queue with leases, retries, cancellation and per-workspace fairness; each analysis runs in a sandboxed child process (inventory now, parsers in Milestone 5); also sends account emails |
-| Analysis library | Package skeleton; the analysis engine arrives in Milestone 5 |
+| Worker | A PostgreSQL job queue with leases, retries, cancellation and per-workspace fairness; each analysis runs in a sandboxed child process; also sends account emails |
+| Analysis library | Static analysis of Python (`ast`) and JavaScript/TypeScript (tree-sitter): symbols, imports resolved against the archive, approximate references, line counts and complexity, with documented limits ([analysis engine](docs/architecture/ANALYSIS.md)) |
 | Local stack | Docker Compose with PostgreSQL 18, Mailpit, Caddy edge proxy, API and worker |
 | Quality gates | Ruff, mypy (strict), pytest (including cross-tenant, role-matrix, session and schema tests), import-linter, Prettier, ESLint, TypeScript, Vitest, Playwright, secret scanning, dependency audits |
 | API contract | TypeScript types generated from the API's OpenAPI document, with a drift check in CI |
@@ -41,7 +41,7 @@ A modular monolith in a polyglot monorepo: a Next.js web app; one Python backend
 runs as an API process and a worker process; a separate static-analysis library; PostgreSQL as the
 only stateful service besides object storage; Caddy in front so the browser sees one origin.
 
-- [System design](docs/architecture/SYSTEM_DESIGN.md) · [Data model](docs/architecture/DATA_MODEL.md) · [Threat model](docs/architecture/THREAT_MODEL.md)
+- [System design](docs/architecture/SYSTEM_DESIGN.md) · [Data model](docs/architecture/DATA_MODEL.md) · [Threat model](docs/architecture/THREAT_MODEL.md) · [Analysis engine](docs/architecture/ANALYSIS.md)
 - [Architecture decision records](docs/architecture/decisions/README.md)
 
 ```text

@@ -137,12 +137,12 @@ def analyze_upload(ctx: JobContext) -> None:
         except OSError as exc:
             raise TransientJobError("storage_unavailable", "File storage was unavailable.") from exc
 
-        ctx.heartbeat("reading_archive", 5)
+        ctx.heartbeat("analyzing", 5)
 
         def tick(progress: Progress | None) -> None:
             done = 0 if progress is None or progress.total == 0 else progress.processed
             total = 1 if progress is None or progress.total == 0 else progress.total
-            ctx.heartbeat("reading_archive", 5 + (85 * done) // total)
+            ctx.heartbeat("analyzing", 5 + (85 * done) // total)
 
         try:
             raw = run_sandbox(

@@ -1,0 +1,29 @@
+{
+  "diagnostics": [
+    {
+      "code": "syntax_error",
+      "col": 1,
+      "line": 5,
+      "message": "The parser found syntax errors or syntax it doesn't support, so symbols and imports from this file may be incomplete.",
+      "severity": "error"
+    }
+  ],
+  "lines": {
+    "blank": 2,
+    "code": 9,
+    "comment": 0
+  },
+  "status": "parse_error",
+  "symbols": [
+    {
+      "complexity": 1,
+      "exported": true,
+      "kind": "function",
+      "name": "before",
+      "nesting": 0,
+      "qualified_name": "before",
+      "range": "1:8-3:2",
+      "signature": "function before(): number"
+    }
+  ]
+}

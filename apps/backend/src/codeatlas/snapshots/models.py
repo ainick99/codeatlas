@@ -23,7 +23,7 @@ from codeatlas.db.base import Base
 class SnapshotStatus(StrEnum):
     PENDING = "pending"
     READY = "ready"
-    PARTIAL = "partial"  # result limits reached (Milestone 5)
+    PARTIAL = "partial"  # result limits reached: some rows were left out
     FAILED = "failed"
 
 
@@ -34,6 +34,9 @@ class AnalysisSnapshot(Base):
             "status IN ('pending', 'ready', 'partial', 'failed')", name="status_allowed"
         ),
         CheckConstraint("octet_length(stats::text) <= 16384", name="stats_size"),
+        CheckConstraint(
+            "octet_length(adapter_versions::text) <= 4096", name="adapter_versions_size"
+        ),
         CheckConstraint("result_digest ~ '^[0-9a-f]{64}$'", name="result_digest_format"),
         CheckConstraint("char_length(analyzer_version) <= 64", name="analyzer_version_length"),
         CheckConstraint("char_length(error_code) <= 64", name="error_code_length"),
@@ -60,6 +63,7 @@ class AnalysisSnapshot(Base):
     status: Mapped[str] = mapped_column(server_default=SnapshotStatus.PENDING.value)
     analyzer_version: Mapped[str | None]
     schema_version: Mapped[int | None]
+    adapter_versions: Mapped[dict[str, Any] | None]  # parser and grammar versions (ADR-0011)
     stats: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     result_digest: Mapped[str | None]
     error_code: Mapped[str | None]

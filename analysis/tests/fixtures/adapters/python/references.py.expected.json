@@ -1,0 +1,244 @@
+{
+  "imports": [
+    {
+      "bindings": [
+        {
+          "local": "models"
+        }
+      ],
+      "col": 1,
+      "kind": "import",
+      "level": 0,
+      "line": 1,
+      "literal": true,
+      "specifier": "models"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "Base",
+          "local": "ModelBase"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 0,
+      "line": 2,
+      "literal": true,
+      "names": [
+        "Base"
+      ],
+      "specifier": "models"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "helpers",
+          "local": "helpers"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 0,
+      "line": 3,
+      "literal": true,
+      "names": [
+        "helpers"
+      ],
+      "specifier": "services"
+    },
+    {
+      "bindings": [
+        {
+          "imported": "dataclass",
+          "local": "dataclass"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 0,
+      "line": 4,
+      "literal": true,
+      "names": [
+        "dataclass"
+      ],
+      "specifier": "dataclasses"
+    }
+  ],
+  "lines": {
+    "blank": 10,
+    "code": 25,
+    "comment": 0
+  },
+  "references": [
+    {
+      "col": 2,
+      "kind": "decorator",
+      "line": 11,
+      "name": "dataclass",
+      "source": 1
+    },
+    {
+      "col": 12,
+      "kind": "base_class",
+      "line": 12,
+      "name": "ModelBase",
+      "source": 1
+    },
+    {
+      "col": 23,
+      "kind": "base_class",
+      "line": 12,
+      "name": "models.Mixin",
+      "source": 1
+    },
+    {
+      "col": 9,
+      "kind": "call",
+      "line": 14,
+      "name": "self.validate",
+      "source": 2
+    },
+    {
+      "col": 9,
+      "kind": "call",
+      "line": 15,
+      "name": "utility",
+      "source": 2
+    },
+    {
+      "col": 9,
+      "kind": "call",
+      "line": 16,
+      "name": "helpers.log",
+      "source": 2
+    },
+    {
+      "col": 9,
+      "kind": "call",
+      "line": 17,
+      "name": "models.Registry.add",
+      "source": 2
+    },
+    {
+      "col": 9,
+      "kind": "call",
+      "line": 18,
+      "name": "print",
+      "source": 2
+    },
+    {
+      "col": 6,
+      "kind": "decorator",
+      "line": 23,
+      "name": "staticmethod",
+      "source": 4
+    },
+    {
+      "col": 16,
+      "kind": "call",
+      "line": 25,
+      "name": "Item",
+      "source": 4
+    },
+    {
+      "col": 12,
+      "kind": "call",
+      "line": 29,
+      "name": "Item.build",
+      "source": 5
+    },
+    {
+      "col": 5,
+      "kind": "call",
+      "line": 30,
+      "name": "item.save",
+      "source": 5
+    },
+    {
+      "col": 16,
+      "kind": "call",
+      "line": 33,
+      "name": "utility",
+      "source": 6
+    },
+    {
+      "col": 12,
+      "kind": "call",
+      "line": 35,
+      "name": "local",
+      "source": 5
+    }
+  ],
+  "status": "analyzed",
+  "symbols": [
+    {
+      "complexity": 1,
+      "exported": true,
+      "kind": "function",
+      "name": "utility",
+      "nesting": 0,
+      "qualified_name": "utility",
+      "range": "7:1-8:13",
+      "signature": "def utility()"
+    },
+    {
+      "exported": true,
+      "kind": "class",
+      "name": "Item",
+      "qualified_name": "Item",
+      "range": "11:1-25:22",
+      "signature": "class Item(ModelBase, models.Mixin)"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "save",
+      "nesting": 0,
+      "parent": 1,
+      "qualified_name": "Item.save",
+      "range": "13:5-18:22",
+      "signature": "def save(self)"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "validate",
+      "nesting": 0,
+      "parent": 1,
+      "qualified_name": "Item.validate",
+      "range": "20:5-21:20",
+      "signature": "def validate(self)"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "build",
+      "nesting": 0,
+      "parent": 1,
+      "qualified_name": "Item.build",
+      "range": "23:5-25:22",
+      "signature": "def build()"
+    },
+    {
+      "complexity": 1,
+      "exported": true,
+      "kind": "function",
+      "name": "run",
+      "nesting": 0,
+      "qualified_name": "run",
+      "range": "28:1-35:19",
+      "signature": "def run()"
+    },
+    {
+      "complexity": 1,
+      "kind": "function",
+      "name": "local",
+      "nesting": 0,
+      "parent": 5,
+      "qualified_name": "run.local",
+      "range": "32:5-33:25",
+      "signature": "def local()"
+    }
+  ]
+}

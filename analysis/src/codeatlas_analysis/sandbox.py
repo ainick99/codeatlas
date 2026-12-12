@@ -6,7 +6,8 @@ raised again, before it reads anything. It writes ``progress.json`` while it wor
 ``results.json`` when it's done, both into the output directory under those fixed names, and
 nothing else: no file is ever named after an archive entry.
 
-Milestone 4 reads and inventories the archive; the parsers arrive in Milestone 5.
+The child runs the whole pipeline (``engine``): it reads, classifies, parses and resolves, then
+writes results schema version 2 (``results``).
 """
 
 import argparse
@@ -15,8 +16,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from codeatlas_analysis.archive import ArchiveLimits, ArchiveRejectedError, read_archive
-from codeatlas_analysis.results import canonical_json, inventory_results, rejected_results
+from codeatlas_analysis.adapters import adapter_versions
+from codeatlas_analysis.archive import ArchiveLimits, ArchiveRejectedError
+from codeatlas_analysis.engine import analyze_archive
+from codeatlas_analysis.results import build_results, canonical_json, rejected_results
 
 RESULTS_FILE = "results.json"
 PROGRESS_FILE = "progress.json"
@@ -60,9 +63,9 @@ def run(archive: Path, output: Path, limits: ArchiveLimits) -> dict[str, Any]:
             _write(output / PROGRESS_FILE, {"processed": done, "total": total})
 
     try:
-        results = inventory_results(read_archive(archive, limits, progress=report))
+        results = build_results(analyze_archive(archive, limits, progress=report))
     except ArchiveRejectedError as exc:
-        results = rejected_results(exc)
+        results = rejected_results(exc, adapter_versions())
     _write(output / RESULTS_FILE, results)
     return results
 

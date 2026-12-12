@@ -1,0 +1,202 @@
+{
+  "doc": "Symbols of every kind the Python adapter reports.",
+  "imports": [
+    {
+      "bindings": [
+        {
+          "imported": "Final",
+          "local": "Final"
+        },
+        {
+          "imported": "TypeAlias",
+          "local": "TypeAlias"
+        }
+      ],
+      "col": 1,
+      "kind": "from_import",
+      "level": 0,
+      "line": 6,
+      "literal": true,
+      "names": [
+        "Final",
+        "TypeAlias"
+      ],
+      "specifier": "typing"
+    }
+  ],
+  "lines": {
+    "blank": 19,
+    "code": 28,
+    "comment": 5
+  },
+  "references": [
+    {
+      "col": 6,
+      "kind": "decorator",
+      "line": 28,
+      "name": "property",
+      "source": 12
+    },
+    {
+      "col": 12,
+      "kind": "call",
+      "line": 42,
+      "name": "helper",
+      "source": 15
+    }
+  ],
+  "status": "analyzed",
+  "symbols": [
+    {
+      "kind": "variable",
+      "name": "__all__",
+      "qualified_name": "__all__",
+      "range": "8:1-8:39"
+    },
+    {
+      "exported": true,
+      "kind": "constant",
+      "name": "VERSION",
+      "qualified_name": "VERSION",
+      "range": "10:1-10:16"
+    },
+    {
+      "kind": "variable",
+      "name": "_cache",
+      "qualified_name": "_cache",
+      "range": "11:1-11:28",
+      "signature": "_cache: dict[str, int]"
+    },
+    {
+      "kind": "constant",
+      "name": "MAX_SIZE",
+      "qualified_name": "MAX_SIZE",
+      "range": "12:1-12:21",
+      "signature": "MAX_SIZE: Final"
+    },
+    {
+      "kind": "type_alias",
+      "name": "Number",
+      "qualified_name": "Number",
+      "range": "13:1-13:32",
+      "signature": "Number: TypeAlias"
+    },
+    {
+      "kind": "type_alias",
+      "name": "Pair",
+      "qualified_name": "Pair",
+      "range": "14:1-14:27",
+      "signature": "type Pair[T] = tuple[T, T]"
+    },
+    {
+      "kind": "variable",
+      "name": "first",
+      "qualified_name": "first",
+      "range": "15:1-15:25"
+    },
+    {
+      "kind": "variable",
+      "name": "rest",
+      "qualified_name": "rest",
+      "range": "15:1-15:25"
+    },
+    {
+      "doc": "A shape.",
+      "exported": true,
+      "kind": "class",
+      "name": "Shape",
+      "qualified_name": "Shape",
+      "range": "19:1-33:29",
+      "signature": "class Shape"
+    },
+    {
+      "kind": "variable",
+      "name": "sides",
+      "parent": 8,
+      "qualified_name": "Shape.sides",
+      "range": "22:5-22:19",
+      "signature": "sides: int"
+    },
+    {
+      "kind": "constant",
+      "name": "NAME",
+      "parent": 8,
+      "qualified_name": "Shape.NAME",
+      "range": "23:5-23:19"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "__init__",
+      "nesting": 0,
+      "parent": 8,
+      "qualified_name": "Shape.__init__",
+      "range": "25:5-26:27",
+      "signature": "def __init__(self, sides: int) -> None"
+    },
+    {
+      "complexity": 1,
+      "kind": "method",
+      "name": "label",
+      "nesting": 0,
+      "parent": 8,
+      "qualified_name": "Shape.label",
+      "range": "28:5-30:43",
+      "signature": "def label(self) -> str"
+    },
+    {
+      "kind": "class",
+      "name": "Meta",
+      "parent": 8,
+      "qualified_name": "Shape.Meta",
+      "range": "32:5-33:29",
+      "signature": "class Meta"
+    },
+    {
+      "kind": "variable",
+      "name": "ordering",
+      "parent": 13,
+      "qualified_name": "Shape.Meta.ordering",
+      "range": "33:9-33:29"
+    },
+    {
+      "complexity": 1,
+      "doc": "Return the area.",
+      "exported": true,
+      "kind": "function",
+      "name": "area",
+      "nesting": 0,
+      "qualified_name": "area",
+      "range": "36:1-42:31",
+      "signature": "def area(shape: Shape, *, scale: float=1.0) -> float"
+    },
+    {
+      "complexity": 1,
+      "kind": "function",
+      "name": "helper",
+      "nesting": 0,
+      "parent": 15,
+      "qualified_name": "area.helper",
+      "range": "39:5-40:29",
+      "signature": "def helper(value: float) -> float"
+    },
+    {
+      "complexity": 2,
+      "kind": "function",
+      "name": "fetch",
+      "nesting": 0,
+      "qualified_name": "fetch",
+      "range": "45:1-46:39",
+      "signature": "async def fetch[T](items: list[T]) -> T | None"
+    },
+    {
+      "complexity": 1,
+      "kind": "function",
+      "name": "conditional",
+      "nesting": 0,
+      "qualified_name": "conditional",
+      "range": "51:5-52:13",
+      "signature": "def conditional() -> None"
+    }
+  ]
+}
