@@ -3,8 +3,9 @@
 The worker starts this in a child process with an empty environment and the archive as the only
 input. On Linux the child lowers its own resource limits, hard limits included so they can't be
 raised again, before it reads anything. It writes ``progress.json`` while it works and
-``results.json`` when it's done, both into the output directory under those fixed names, and
-nothing else: no file is ever named after an archive entry.
+``results.json`` when it's done, both into the output directory under those fixed names, plus the
+bytes of each parsed file as ``contents/<sha256>``, named by the hash of its content (the worker
+checks the hash again). No file is ever named after an archive entry.
 
 The child runs the whole pipeline (``engine``): it reads, classifies, parses and resolves, then
 writes results schema version 2 (``results``).
@@ -22,6 +23,7 @@ from codeatlas_analysis.engine import analyze_archive
 from codeatlas_analysis.results import build_results, canonical_json, rejected_results
 
 RESULTS_FILE = "results.json"
+CONTENTS_DIRECTORY = "contents"  # parsed files' bytes, each named by its SHA-256
 PROGRESS_FILE = "progress.json"
 OUTPUT_LIMIT_BYTES = 64 * 1024 * 1024
 OPEN_FILES_LIMIT = 64
@@ -62,8 +64,16 @@ def run(archive: Path, output: Path, limits: ArchiveLimits) -> dict[str, Any]:
             last_reported = done
             _write(output / PROGRESS_FILE, {"processed": done, "total": total})
 
+    contents = output / CONTENTS_DIRECTORY
+    contents.mkdir(exist_ok=True)
+
+    def keep_content(digest: str, data: bytes) -> None:
+        # The name is the hash the engine computed while reading: hexadecimal, never a path.
+        (contents / digest).write_bytes(data)
+
     try:
-        results = build_results(analyze_archive(archive, limits, progress=report))
+        analysis = analyze_archive(archive, limits, progress=report, content_sink=keep_content)
+        results = build_results(analysis)
     except ArchiveRejectedError as exc:
         results = rejected_results(exc, adapter_versions())
     _write(output / RESULTS_FILE, results)

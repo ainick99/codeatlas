@@ -327,8 +327,8 @@ marks the snapshot ready.
 | Table | Key columns | Constraints and notes |
 |---|---|---|
 | `analysis_snapshots` | `id`, `organization_id`, `project_id`, `upload_id`, `status` (`pending`, `ready`, `partial`, `failed`), `analyzer_version`, `schema_version`, `adapter_versions` (jsonb ≤ 4 KB: parser, grammar and Python versions), `stats` (jsonb ≤ 16 KB), `result_digest`, `error_code`, `created_at`, `finished_at` | `UNIQUE (organization_id, id)`. `stats` holds the results summary ([ANALYSIS §4](ANALYSIS.md#4-results-file-schema-version-2)); snapshots made before schema version 2 hold the Milestone 4 inventory (files, directories, bytes, skipped entries by reason). `partial` means result limits were reached. The per-file tables below arrive with snapshot persistence (Milestone 6). The job that builds a snapshot names it in its payload |
-| `snapshot_directories` | `id`, `organization_id`, `snapshot_id`, `path`, `parent_id`, `depth`, `file_count`, `loc_code`, `symbol_count` | `UNIQUE (snapshot_id, path)`; root directory has `path = ''` |
-| `snapshot_files` | `id`, `organization_id`, `snapshot_id`, `directory_id`, `path`, `name`, `extension`, `language`, `size_bytes`, `content_sha256`, `analysis_status` (`analyzed`, `parse_error`, `skipped_size`, `skipped_binary`, `skipped_ignored`, `skipped_unsupported`, `skipped_not_regular`, `decode_error`), `module_name` (dotted Python name or path-based ES module name), `doc_excerpt` (≤ 500: module docstring or leading documentation comment), `loc_code`, `loc_comment`, `loc_blank`, `loc_is_approximate`, `symbol_count`, `complexity_max`, `complexity_total`, `fan_in`, `fan_out` | `UNIQUE (snapshot_id, path)`; path is the validated logical path, never a filesystem path |
+| `snapshot_directories` | `id`, `organization_id`, `snapshot_id`, `path`, `parent_id`, `depth`, `file_count`, `loc_code`, `symbol_count` (totals for everything below the folder) | `UNIQUE (snapshot_id, path)`; root directory has `path = ''` |
+| `snapshot_files` | `id`, `organization_id`, `snapshot_id`, `directory_id`, `path`, `name`, `extension`, `language`, `size_bytes`, `content_sha256`, `has_content` (the content is stored as a blob for the source view: parsed files only), `analysis_status` (`analyzed`, `parse_error`, `skipped_size`, `skipped_binary`, `skipped_ignored`, `skipped_unsupported`, `skipped_not_regular`, `decode_error`), `module_name` (dotted Python name or path-based ES module name), `doc_excerpt` (≤ 500: module docstring or leading documentation comment), `loc_code`, `loc_comment`, `loc_blank`, `loc_is_approximate`, `symbol_count`, `complexity_max`, `complexity_total`, `fan_in`, `fan_out` | `UNIQUE (snapshot_id, path)`; path is the validated logical path, never a filesystem path |
 | `symbols` | `id`, `organization_id`, `snapshot_id`, `file_id`, `parent_symbol_id`, `symbol_key` (deterministic), `kind` (`class`, `function`, `method`, `variable`, `constant`, `interface`, `type_alias`, `enum`, `namespace`), `name`, `qualified_name`, `signature` (≤ 512), `doc_excerpt` (≤ 500), `is_exported`, `start_line`, `start_col`, `end_line`, `end_col` (1-based characters, end exclusive), `complexity`, `complexity_is_approximate`, `max_nesting` | `UNIQUE (snapshot_id, symbol_key)`; `start_line <= end_line`. Definitions: [ANALYSIS §3](ANALYSIS.md#3-what-is-extracted) |
 | `dependency_edges` | `id`, `organization_id`, `snapshot_id`, `source_file_id`, `target_file_id` (nullable), `target_external` (nullable package or module name), `kind` (`import`, `from_import`, `reexport`, `require`, `dynamic_import`, `type_only_import`, `side_effect_import`), `specifier` (≤ 512), `imported_names` (bounded jsonb list), `resolution` (`resolved`, `stdlib`, `external`, `unresolved`, `dynamic`), `resolution_note`, `line`, `col` | `CHECK` that `resolved` rows have `target_file_id` and others don't |
 | `symbol_references` | `id`, `organization_id`, `snapshot_id`, `from_symbol_id`, `to_symbol_id` (nullable), `to_name`, `kind` (`call`, `base_class`, `decorator`), `confidence` (`name_match`, `import_match`, `unresolved`), `line`, `col` | Approximate by design (PRD FR-ANL-8): every row carries its confidence, and `unresolved` rows have no `to_symbol_id`. Milestone 5 replaced the planned `exact` value: no name-based match is exact |
@@ -381,6 +381,8 @@ marks the snapshot ready.
 | Symbol search (fuzzy) | GIN trigram on `symbols (name)` and `symbols (qualified_name)` with `snapshot_id` filter; requires the `pg_trgm` extension |
 | Path search | GIN trigram on `snapshot_files (path)` |
 | Symbols of a file | `symbols (snapshot_id, file_id, start_line)` |
+| Symbol listing by name (keyset) | `symbols (snapshot_id, lower(name), id)` |
+| Blob reuse and cleanup | `snapshot_files (organization_id, content_sha256)` |
 | Outgoing and incoming edges | `dependency_edges (snapshot_id, source_file_id)`, `dependency_edges (snapshot_id, target_file_id)` |
 | External packages | `dependency_edges (snapshot_id, target_external)` |
 | Activity feed | `audit_events (organization_id, project_id, created_at DESC)` |
@@ -398,8 +400,10 @@ These are estimates to be replaced by measurements in Milestone 12.
 | Medium (reference) | 2,000 | 50,000 | 20,000 | ≈ 75,000 |
 | Limit (§9 of the PRD) | 20,000 | 500,000 | 1,000,000 | ≈ 1.5 million |
 
-- Results are loaded with `COPY` in one transaction; foreign keys are satisfied by inserting in
-  dependency order (directories, files, symbols, edges, references, diagnostics).
+- Results are loaded in one transaction, in dependency order (directories, files, symbols, edges,
+  references, diagnostics). PostgreSQL refuses `COPY FROM` into tables with row-level security,
+  so each table's rows are copied into a temporary staging table (no RLS, dropped at commit) and
+  moved with one `INSERT … SELECT`, which the policy checks row by row (Milestone 6).
 - Trigram indexes are the largest per-row cost; their size is measured in Milestone 12.
 - Future options if volumes grow: hash partitioning by `snapshot_id`; reusing per-file analysis
   across snapshots keyed by content hash and analyzer version.
@@ -409,8 +413,8 @@ These are estimates to be replaced by measurements in Milestone 12.
 | Data | Retention (default) | Mechanism |
 |---|---|---|
 | Raw archives in object storage | Deleted 7 days after the analysis finishes (succeeded, failed or cancelled); archives rejected by the API are never stored | An `expire_archive` job per upload, scheduled when its analysis settles |
-| File content blobs | While any snapshot in the workspace references them | Garbage collection after snapshot deletion |
-| Snapshots | Latest 10 per project | `prune_retention` job |
+| File content blobs | While any snapshot in the workspace references them | Removed by `purge_project` once no remaining snapshot in the workspace uses them (Milestone 6), under a per-workspace advisory lock shared with blob writes; the snapshot retention job will do the same |
+| Snapshots | Latest 10 per project | `prune_retention` job (not yet implemented: planned with the other retention jobs in Milestone 11) |
 | Deleted projects and workspaces | Hidden immediately; a project's rows and archives are purged by a `purge_project` job right away, after its running jobs stop (well within 24 hours); workspace deletion arrives later | `purge_project` (Milestone 4), `purge_workspace` jobs |
 | Sessions | Rows deleted 30 days after expiry or revocation | `prune_retention` |
 | Reset and verification tokens | Deleted 7 days after expiry or use | `prune_retention` |

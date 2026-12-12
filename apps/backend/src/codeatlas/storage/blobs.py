@@ -26,6 +26,11 @@ def upload_key(organization_id: uuid.UUID, upload_id: uuid.UUID) -> str:
     return f"orgs/{organization_id}/uploads/{upload_id}.zip"
 
 
+def content_key(organization_id: uuid.UUID, sha256: str) -> str:
+    """A file's content, once per workspace (threat model T-TEN-4)."""
+    return f"orgs/{organization_id}/blobs/{sha256}"
+
+
 class BlobStore(Protocol):
     def put_file(self, key: str, source: Path) -> None: ...
 
@@ -38,6 +43,11 @@ class BlobStore(Protocol):
         ...
 
     def exists(self, key: str) -> bool: ...
+
+    def read_bytes(self, key: str, limit: int) -> bytes:
+        """A small blob's bytes; BlobNotFoundError when it doesn't exist, ValueError when it's
+        larger than ``limit``."""
+        ...
 
 
 class LocalFilesystemBlobStore:
@@ -79,3 +89,14 @@ class LocalFilesystemBlobStore:
 
     def exists(self, key: str) -> bool:
         return self._path(key).is_file()
+
+    def read_bytes(self, key: str, limit: int) -> bytes:
+        try:
+            with self._path(key).open("rb") as handle:
+                data = handle.read(limit + 1)
+        except FileNotFoundError as exc:
+            raise BlobNotFoundError(key) from exc
+        if len(data) > limit:
+            msg = "the blob is larger than expected"
+            raise ValueError(msg)
+        return data

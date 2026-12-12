@@ -21,7 +21,7 @@ The worker runs the whole pipeline in a sandboxed child process
 | 3. Parse and extract | `adapters` | Each file is analyzed as soon as it's read, then its bytes are dropped: memory holds results, not the repository |
 | 4. Resolve | `resolvers` | Import specifiers are matched against the archive's own (non-ignored) files and configuration |
 | 5. Aggregate | `engine` | Module names, references across files, fan-in and fan-out |
-| 6. Emit | `results` | Results schema version 2, bounded by row limits and a byte budget |
+| 6. Emit | `results`, `sandbox` | Results schema version 2, bounded by row limits and a byte budget; parsed files' bytes as `contents/<sha256>` for the source view (256 MiB per analysis), which the worker checks against their hashes before storing them |
 
 A bad file never fails the analysis (PRD FR-ANL-6): decoding, syntax and parser-limit problems, and
 even a defect in an adapter, become that file's status and diagnostics.

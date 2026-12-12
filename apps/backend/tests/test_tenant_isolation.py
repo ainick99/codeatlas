@@ -24,11 +24,19 @@ TENANT_TABLES = (
     "source_uploads",
     "analysis_snapshots",
     "jobs",
+    "blobs",
+    "snapshot_directories",
+    "snapshot_files",
+    "symbols",
+    "dependency_edges",
+    "symbol_references",
+    "diagnostics",
 )
 
 ORG = "/api/v1/orgs/{workspace_id}"
 PROJECT = ORG + "/projects/{project_id}"
 JOB = ORG + "/jobs/{job_id}"
+SNAPSHOT = ORG + "/snapshots/{snapshot_id}"
 ZIP_BODY = "sample zip"  # replaced by the sample archive at run time
 
 # One valid request per workspace-scoped route, aimed at real rows of workspace A, so it would
@@ -54,6 +62,16 @@ REQUESTS: dict[tuple[str, str], dict[str, Any]] = {
     ("POST", JOB + "/cancel"): {},
     ("POST", JOB + "/retry"): {},
     ("GET", ORG + "/audit-events"): {},
+    ("GET", PROJECT + "/snapshots"): {},
+    ("GET", SNAPSHOT): {},
+    ("GET", SNAPSHOT + "/tree"): {},
+    ("GET", SNAPSHOT + "/files/{file_id}"): {},
+    ("GET", SNAPSHOT + "/files/{file_id}/content"): {},
+    ("GET", SNAPSHOT + "/symbols"): {"params": {"q": "add"}},
+    ("GET", SNAPSHOT + "/symbols/{symbol_id}"): {},
+    ("GET", SNAPSHOT + "/diagnostics"): {},
+    ("GET", SNAPSHOT + "/graph"): {"params": {"level": "file"}},
+    ("GET", SNAPSHOT + "/impact"): {"params": {"file": "{file_id}"}},
 }
 
 
@@ -61,27 +79,70 @@ REQUESTS: dict[tuple[str, str], dict[str, Any]] = {
 class WorkspaceRows:
     project_id: uuid.UUID
     job_id: uuid.UUID
+    snapshot_id: uuid.UUID
+    file_id: uuid.UUID
+    symbol_id: uuid.UUID
+
+
+UNANALYZED = uuid.UUID(int=0)  # stands in when the route under test needs no snapshot
+
+
+def _needs_snapshot(request: pytest.FixtureRequest) -> bool:
+    callspec = getattr(request.node, "callspec", None)
+    path = callspec.params.get("path") if callspec is not None else None
+    return path is None or "{snapshot_id}" in path
 
 
 @pytest.fixture
-def rows_a(tenants: Any, sample_zip: bytes) -> WorkspaceRows:
-    """A project with an uploaded archive and its analysis job in workspace A."""
+def rows_a(
+    request: pytest.FixtureRequest, tenants: Any, sample_zip: bytes, make_worker: Any
+) -> WorkspaceRows:
+    """In workspace A: an analyzed snapshot with a file and a symbol (only for tests that reach
+    snapshot routes: analyzing takes a few seconds), then a project whose analysis job is still
+    queued (created last, so the worker can't have picked it up)."""
+    snapshot_id = file_id = symbol_id = UNANALYZED
+    if _needs_snapshot(request):
+        snapshot_id, file_id, symbol_id = _analyzed_snapshot(tenants, sample_zip, make_worker)
     project_id = tenants.alice.create_project(tenants.workspace_a, "Secret project")
     accepted = tenants.alice.upload(tenants.workspace_a, project_id, sample_zip)
     assert accepted.status_code == 202, accepted.text
-    return WorkspaceRows(project_id, uuid.UUID(accepted.json()["job"]["id"]))
+    return WorkspaceRows(
+        project_id, uuid.UUID(accepted.json()["job"]["id"]), snapshot_id, file_id, symbol_id
+    )
+
+
+def _analyzed_snapshot(
+    tenants: Any, sample_zip: bytes, make_worker: Any
+) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
+    analyzed = tenants.alice.create_project(tenants.workspace_a, "Analyzed project")
+    done = tenants.alice.upload(tenants.workspace_a, analyzed, sample_zip)
+    assert done.status_code == 202, done.text
+    worker = make_worker()
+    job = worker.claim()
+    assert job is not None
+    assert worker.run_job(job) == "succeeded"
+    snapshot_id = done.json()["snapshot_id"]
+    base = f"/api/v1/orgs/{tenants.workspace_a}/snapshots/{snapshot_id}"
+    (symbol,) = tenants.alice.get(base + "/symbols", params={"q": "add"}).json()["items"]
+    return uuid.UUID(snapshot_id), uuid.UUID(symbol["file"]["id"]), uuid.UUID(symbol["id"])
 
 
 def request_for(
     tenants: Any, rows: WorkspaceRows, sample_zip: bytes, method: str, path: str
 ) -> tuple[str, dict[str, Any]]:
-    url = path.format(
-        workspace_id=tenants.workspace_a,
-        user_id=tenants.user(tenants.bob),
-        project_id=rows.project_id,
-        job_id=rows.job_id,
-    )
+    names = {
+        "workspace_id": tenants.workspace_a,
+        "user_id": tenants.user(tenants.bob),
+        "project_id": rows.project_id,
+        "job_id": rows.job_id,
+        "snapshot_id": rows.snapshot_id,
+        "file_id": rows.file_id,
+        "symbol_id": rows.symbol_id,
+    }
+    url = path.format(**names)
     kwargs = dict(REQUESTS[(method, path)])
+    if "params" in kwargs:
+        kwargs["params"] = {key: value.format(**names) for key, value in kwargs["params"].items()}
     if kwargs.get("content") == ZIP_BODY:
         kwargs["content"] = sample_zip
     return url, kwargs

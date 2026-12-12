@@ -23,6 +23,7 @@ from codeatlas.core.errors import (
     InvalidTokenError,
     NotFoundError,
     PermissionDeniedError,
+    QueryTimeoutError,
     RateLimitedError,
     SignInLockedError,
     StorageUnavailableError,
@@ -144,6 +145,7 @@ _DOMAIN_STATUS: tuple[tuple[type[DomainError], int], ...] = (
     (UploadRejectedError, 422),
     (IdempotencyKeyReusedError, 422),
     (StorageUnavailableError, 503),
+    (QueryTimeoutError, 503),
 )
 
 

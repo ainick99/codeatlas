@@ -41,7 +41,7 @@ and browsers authenticate with a cookie ([ADR-0009](../architecture/decisions/00
 Sessions expire after 72 hours without use or 14 days after sign-in, whichever comes first.
 Changing the password signs out every other session; resetting it signs out all of them.
 
-## Endpoints (Milestones 3 and 4)
+## Endpoints (Milestones 3 to 6)
 
 | Method and path | Purpose | Success |
 |---|---|---|
@@ -79,9 +79,46 @@ Changing the password signs out every other session; resetting it signs out all 
 | `POST /api/v1/orgs/{workspace_id}/jobs/{job_id}/cancel` | Cancel a queued job at once, or ask a running one to stop (members) | `200 JobOut` |
 | `POST /api/v1/orgs/{workspace_id}/jobs/{job_id}/retry` | Run a failed analysis again (members) | `200 JobOut` |
 | `GET /api/v1/orgs/{workspace_id}/audit-events` | The workspace's audit log (owners and admins; `limit`, `cursor`) | `200 EventPageOut` |
+| `GET /api/v1/orgs/{workspace_id}/projects/{project_id}/snapshots` | The project's analysis history, newest first (`limit`, `cursor`) | `200 SnapshotPageOut` |
+| `GET /api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}` | A snapshot with its summary: largest, most complex and most depended-on files, hotspots, diagnostics by code, external packages | `200 SnapshotDetailOut` |
+| `GET …/snapshots/{snapshot_id}/tree` | One folder's children, folders first (`path`, `limit`, `cursor`) | `200 TreeOut` |
+| `GET …/snapshots/{snapshot_id}/files/{file_id}` | A module: metrics, symbols, imports, importers, diagnostics | `200 FileDetailOut` |
+| `GET …/snapshots/{snapshot_id}/files/{file_id}/content` | A parsed file's text, inside JSON | `200 FileContentOut` |
+| `GET …/snapshots/{snapshot_id}/symbols` | Symbol search (`q`, `kind`, `language`, `path_prefix`, `file`, `exported`, `limit`, `cursor`) | `200 SymbolPageOut` |
+| `GET …/snapshots/{snapshot_id}/symbols/{symbol_id}` | A symbol, its parent and children, and its approximate references both ways | `200 SymbolDetailOut` |
+| `GET …/snapshots/{snapshot_id}/diagnostics` | Diagnostics in analysis order (`severity`, `code`, `file`, `limit`, `cursor`) | `200 DiagnosticPageOut` |
+| `GET …/snapshots/{snapshot_id}/graph` | Dependency graph, `graph.v1` (`level`, `focus`, `depth`, `include_external`, `max_nodes`) | `200 GraphOut` |
+| `GET …/snapshots/{snapshot_id}/impact` | Files that depend on the given files or symbol, `impact.v1` (`file` repeated, `symbol`, `depth`) | `200 ImpactOut` |
 
 Request bodies reject unknown fields. The OpenAPI document lists the error statuses each route can
 return. A workspace the user doesn't belong to answers `404`, exactly like one that doesn't exist.
+
+### Exploring a snapshot
+
+Every member can read snapshots, viewers included. Exploration routes need a finished snapshot
+(`ready` or `partial`) and answer `409 snapshot_not_ready` otherwise. Lists use opaque cursors
+over a unique sort key, so each row appears exactly once however the pages are fetched. Detail
+lists are capped and say so (`symbols_truncated`, `importers_total` and the like).
+
+- **Symbol search** matches, in this order: the exact name, a name prefix, a name substring, a
+  qualified-name substring, then similar names (trigram similarity, for three or more characters);
+  each hit's `match` says which. Without `q`, every symbol is listed by name.
+- **File content** is the parsed file's text (newlines normalized, decoded as the analyzer decoded
+  it) inside a JSON document, never a file of its own, so a browser can't render it as a page.
+  Only parsed files have stored content; others answer `available: false` with a `reason`.
+- **Graph** (`graph.v1`): `level=directory` (file edges rolled up, `weight` = import statements)
+  or `file`; `focus` (a node ID such as `file:src/app.ts`) with `depth` 1 to 5 returns a
+  neighborhood; external packages appear with `include_external=true`. Only resolved edges are
+  drawn. At most `max_nodes` (1,500 by default, 5,000 at most) and 10,000 edges are returned;
+  `truncated`, `omitted_nodes` and `omitted_edges` say what was left out.
+- **Impact** (`impact.v1`): a reverse breadth-first search over resolved edges, depth 3 by default
+  and 10 at most; each dependent has its distance and one shortest path (`via`). `completeness` is
+  `complete_for_static_imports` or `may_be_incomplete`, never just "complete".
+- **Warnings and reasons** (graph and impact): `unresolved_imports_present`,
+  `dynamic_imports_present`, `files_not_fully_parsed`, `snapshot_partial`,
+  `external_imports_hidden` (graph) and `depth_limit_reached` (impact), each with a count.
+- Search, graph and impact queries stop after 5 seconds (`503 query_timeout`); narrow the query and
+  retry.
 
 ### Uploads
 

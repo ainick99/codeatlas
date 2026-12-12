@@ -20,6 +20,25 @@
         "title": "AcceptedOut",
         "type": "object"
       },
+      "CaveatOut": {
+        "properties": {
+          "code": {
+            "description": "unresolved_imports_present, dynamic_imports_present, files_not_fully_parsed, snapshot_partial, external_imports_hidden or depth_limit_reached.",
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "count"
+        ],
+        "title": "CaveatOut",
+        "type": "object"
+      },
       "CheckResult": {
         "properties": {
           "duration_ms": {
@@ -56,6 +75,295 @@
           "duration_ms"
         ],
         "title": "CheckResult",
+        "type": "object"
+      },
+      "ComplexityOut": {
+        "properties": {
+          "approximate": {
+            "const": true,
+            "default": true,
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max",
+          "total"
+        ],
+        "title": "ComplexityOut",
+        "type": "object"
+      },
+      "DependentOut": {
+        "properties": {
+          "distance": {
+            "description": "Import steps from this file to an input file.",
+            "title": "Distance",
+            "type": "integer"
+          },
+          "file": {
+            "$ref": "#/components/schemas/FileRefOut"
+          },
+          "via": {
+            "description": "One shortest path, from this file to an input file.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Via",
+            "type": "array"
+          }
+        },
+        "required": [
+          "file",
+          "distance",
+          "via"
+        ],
+        "title": "DependentOut",
+        "type": "object"
+      },
+      "DiagnosticCountOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "code",
+          "count"
+        ],
+        "title": "DiagnosticCountOut",
+        "type": "object"
+      },
+      "DiagnosticOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "col": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Col"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "severity",
+          "code",
+          "message",
+          "line",
+          "col",
+          "file"
+        ],
+        "title": "DiagnosticOut",
+        "type": "object"
+      },
+      "DiagnosticPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DiagnosticPageOut",
+        "type": "object"
+      },
+      "DirectoryOut": {
+        "properties": {
+          "file_count": {
+            "description": "Files at any depth below this folder.",
+            "title": "File Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "loc_code": {
+            "title": "Loc Code",
+            "type": "integer"
+          },
+          "path": {
+            "description": "\"\" for the root.",
+            "title": "Path",
+            "type": "string"
+          },
+          "symbol_count": {
+            "title": "Symbol Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "file_count",
+          "loc_code",
+          "symbol_count"
+        ],
+        "title": "DirectoryOut",
+        "type": "object"
+      },
+      "EdgeOut": {
+        "properties": {
+          "col": {
+            "title": "Col",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "imported_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Imported Names",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "resolution": {
+            "description": "resolved, stdlib, external, unresolved or dynamic.",
+            "title": "Resolution",
+            "type": "string"
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FileRefOut"
+          },
+          "specifier": {
+            "title": "Specifier",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_external": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target External"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "specifier",
+          "imported_names",
+          "resolution",
+          "resolution_note",
+          "line",
+          "col",
+          "source",
+          "target",
+          "target_external"
+        ],
+        "title": "EdgeOut",
         "type": "object"
       },
       "EmailVerifyIn": {
@@ -228,6 +536,490 @@
         "title": "FieldError",
         "type": "object"
       },
+      "FileContentOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "file_id": {
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "line_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Count"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the text isn't available: the file's status, or not_stored.",
+            "title": "Reason"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file's text with newlines normalized; display it as text, never as markup.",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "file_id",
+          "path",
+          "language",
+          "available",
+          "reason",
+          "text",
+          "line_count"
+        ],
+        "title": "FileContentOut",
+        "type": "object"
+      },
+      "FileDetailOut": {
+        "properties": {
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticOut"
+            },
+            "title": "Diagnostics",
+            "type": "array"
+          },
+          "diagnostics_truncated": {
+            "title": "Diagnostics Truncated",
+            "type": "boolean"
+          },
+          "file": {
+            "$ref": "#/components/schemas/FileOut"
+          },
+          "importers": {
+            "items": {
+              "$ref": "#/components/schemas/EdgeOut"
+            },
+            "title": "Importers",
+            "type": "array"
+          },
+          "importers_total": {
+            "title": "Importers Total",
+            "type": "integer"
+          },
+          "imports": {
+            "items": {
+              "$ref": "#/components/schemas/EdgeOut"
+            },
+            "title": "Imports",
+            "type": "array"
+          },
+          "imports_truncated": {
+            "title": "Imports Truncated",
+            "type": "boolean"
+          },
+          "symbols": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolOut"
+            },
+            "title": "Symbols",
+            "type": "array"
+          },
+          "symbols_truncated": {
+            "title": "Symbols Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file",
+          "symbols",
+          "symbols_truncated",
+          "imports",
+          "imports_truncated",
+          "importers",
+          "importers_total",
+          "diagnostics",
+          "diagnostics_truncated"
+        ],
+        "title": "FileDetailOut",
+        "type": "object"
+      },
+      "FileOut": {
+        "properties": {
+          "complexity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComplexityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Sha256"
+          },
+          "doc_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Excerpt"
+          },
+          "extension": {
+            "title": "Extension",
+            "type": "string"
+          },
+          "fan_in": {
+            "title": "Fan In",
+            "type": "integer"
+          },
+          "fan_out": {
+            "title": "Fan Out",
+            "type": "integer"
+          },
+          "has_content": {
+            "title": "Has Content",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "module_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol_count": {
+            "title": "Symbol Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "name",
+          "extension",
+          "language",
+          "status",
+          "size_bytes",
+          "content_sha256",
+          "has_content",
+          "module_name",
+          "doc_excerpt",
+          "lines",
+          "symbol_count",
+          "complexity",
+          "fan_in",
+          "fan_out"
+        ],
+        "title": "FileOut",
+        "type": "object"
+      },
+      "FileRankOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "language",
+          "value"
+        ],
+        "title": "FileRankOut",
+        "type": "object"
+      },
+      "FileRefOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path"
+        ],
+        "title": "FileRefOut",
+        "type": "object"
+      },
+      "GraphCountsOut": {
+        "properties": {
+          "edges": {
+            "title": "Edges",
+            "type": "integer"
+          },
+          "nodes": {
+            "title": "Nodes",
+            "type": "integer"
+          },
+          "omitted_edges": {
+            "title": "Omitted Edges",
+            "type": "integer"
+          },
+          "omitted_nodes": {
+            "title": "Omitted Nodes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "omitted_nodes",
+          "omitted_edges"
+        ],
+        "title": "GraphCountsOut",
+        "type": "object"
+      },
+      "GraphEdgeOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "import_kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Import Kinds",
+            "type": "array"
+          },
+          "kind": {
+            "const": "imports",
+            "default": "imports",
+            "title": "Kind",
+            "type": "string"
+          },
+          "resolution": {
+            "title": "Resolution",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "weight": {
+            "description": "Import statements between the two nodes.",
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "target",
+          "import_kinds",
+          "weight",
+          "resolution"
+        ],
+        "title": "GraphEdgeOut",
+        "type": "object"
+      },
+      "GraphOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/GraphCountsOut"
+          },
+          "depth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/GraphEdgeOut"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
+          "level": {
+            "enum": [
+              "directory",
+              "file"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/NodeOut"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "graph.v1",
+            "default": "graph.v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "format": "uuid",
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/CaveatOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "level",
+          "focus",
+          "depth",
+          "nodes",
+          "edges",
+          "counts",
+          "truncated",
+          "warnings"
+        ],
+        "title": "GraphOut",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -245,6 +1037,98 @@
           "version"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "ImpactOut": {
+        "properties": {
+          "completeness": {
+            "enum": [
+              "complete_for_static_imports",
+              "may_be_incomplete"
+            ],
+            "title": "Completeness",
+            "type": "string"
+          },
+          "dependents": {
+            "items": {
+              "$ref": "#/components/schemas/DependentOut"
+            },
+            "title": "Dependents",
+            "type": "array"
+          },
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "granularity": {
+            "const": "file",
+            "default": "file",
+            "description": "Dependents are files; symbol-level references are listed separately.",
+            "title": "Granularity",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/CaveatOut"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "impact.v1",
+            "default": "impact.v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "format": "uuid",
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "symbol_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Id"
+          },
+          "symbol_references": {
+            "description": "Approximate references to the input symbol, when one was given.",
+            "items": {
+              "$ref": "#/components/schemas/SymbolUseOut"
+            },
+            "title": "Symbol References",
+            "type": "array"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/FileRefOut"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "targets",
+          "symbol_id",
+          "depth",
+          "dependents",
+          "truncated",
+          "completeness",
+          "reasons",
+          "symbol_references"
+        ],
+        "title": "ImpactOut",
         "type": "object"
       },
       "JobOut": {
@@ -393,6 +1277,34 @@
         "title": "JobOut",
         "type": "object"
       },
+      "LinesOut": {
+        "properties": {
+          "approximate": {
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "blank": {
+            "title": "Blank",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "integer"
+          },
+          "comment": {
+            "title": "Comment",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "comment",
+          "blank",
+          "approximate"
+        ],
+        "title": "LinesOut",
+        "type": "object"
+      },
       "MemberOut": {
         "properties": {
           "display_name": {
@@ -438,6 +1350,125 @@
           "role"
         ],
         "title": "MemberRoleIn",
+        "type": "object"
+      },
+      "NodeOut": {
+        "properties": {
+          "file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id"
+          },
+          "id": {
+            "description": "\"dir:<path>\", \"file:<path>\" or \"ext:<package>\".",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "directory",
+              "file",
+              "external"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "languages": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Languages",
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File status; stdlib or external for packages.",
+            "title": "Status"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "path",
+          "file_id",
+          "language",
+          "status",
+          "languages",
+          "metrics"
+        ],
+        "title": "NodeOut",
+        "type": "object"
+      },
+      "PackageOut": {
+        "properties": {
+          "edges": {
+            "title": "Edges",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "resolution": {
+            "description": "stdlib or external.",
+            "title": "Resolution",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "resolution",
+          "edges"
+        ],
+        "title": "PackageOut",
         "type": "object"
       },
       "PasswordChangeIn": {
@@ -727,6 +1758,60 @@
         "title": "ReadinessResponse",
         "type": "object"
       },
+      "ReferenceOut": {
+        "properties": {
+          "col": {
+            "title": "Col",
+            "type": "integer"
+          },
+          "confidence": {
+            "description": "name_match, import_match or unresolved.",
+            "title": "Confidence",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "call, base_class or decorator.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The name as written in the source.",
+            "title": "Name",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SymbolRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The other end, when it was matched."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "confidence",
+          "line",
+          "col",
+          "symbol"
+        ],
+        "title": "ReferenceOut",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "owner",
@@ -862,6 +1947,30 @@
         "title": "SignUpIn",
         "type": "object"
       },
+      "SnapshotDetailOut": {
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotOut"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the analysis has succeeded."
+          }
+        },
+        "required": [
+          "snapshot",
+          "summary"
+        ],
+        "title": "SnapshotDetailOut",
+        "type": "object"
+      },
       "SnapshotOut": {
         "properties": {
           "adapter_versions": {
@@ -950,6 +2059,627 @@
           "finished_at"
         ],
         "title": "SnapshotOut",
+        "type": "object"
+      },
+      "SnapshotPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "SnapshotPageOut",
+        "type": "object"
+      },
+      "SummaryOut": {
+        "properties": {
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticCountOut"
+            },
+            "title": "Diagnostics",
+            "type": "array"
+          },
+          "external_packages": {
+            "items": {
+              "$ref": "#/components/schemas/PackageOut"
+            },
+            "title": "External Packages",
+            "type": "array"
+          },
+          "hotspots": {
+            "description": "By total complexity * log2(2 + lines of code); approximate.",
+            "items": {
+              "$ref": "#/components/schemas/FileRankOut"
+            },
+            "title": "Hotspots",
+            "type": "array"
+          },
+          "largest": {
+            "description": "By lines of code.",
+            "items": {
+              "$ref": "#/components/schemas/FileRankOut"
+            },
+            "title": "Largest",
+            "type": "array"
+          },
+          "most_complex": {
+            "description": "By the highest function complexity (approximate).",
+            "items": {
+              "$ref": "#/components/schemas/FileRankOut"
+            },
+            "title": "Most Complex",
+            "type": "array"
+          },
+          "most_depended_on": {
+            "description": "By fan-in (files importing it).",
+            "items": {
+              "$ref": "#/components/schemas/FileRankOut"
+            },
+            "title": "Most Depended On",
+            "type": "array"
+          }
+        },
+        "required": [
+          "largest",
+          "most_complex",
+          "hotspots",
+          "most_depended_on",
+          "diagnostics",
+          "external_packages"
+        ],
+        "title": "SummaryOut",
+        "type": "object"
+      },
+      "SymbolDetailOut": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolOut"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "children_truncated": {
+            "title": "Children Truncated",
+            "type": "boolean"
+          },
+          "file": {
+            "$ref": "#/components/schemas/FileRefOut"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SymbolOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "references_are_approximate": {
+            "const": true,
+            "default": true,
+            "title": "References Are Approximate",
+            "type": "boolean"
+          },
+          "references_in": {
+            "description": "What refers to this symbol.",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOut"
+            },
+            "title": "References In",
+            "type": "array"
+          },
+          "references_in_total": {
+            "title": "References In Total",
+            "type": "integer"
+          },
+          "references_out": {
+            "description": "What this symbol refers to.",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOut"
+            },
+            "title": "References Out",
+            "type": "array"
+          },
+          "references_out_truncated": {
+            "title": "References Out Truncated",
+            "type": "boolean"
+          },
+          "symbol": {
+            "$ref": "#/components/schemas/SymbolOut"
+          }
+        },
+        "required": [
+          "symbol",
+          "file",
+          "parent",
+          "children",
+          "children_truncated",
+          "references_out",
+          "references_out_truncated",
+          "references_in",
+          "references_in_total"
+        ],
+        "title": "SymbolDetailOut",
+        "type": "object"
+      },
+      "SymbolFileOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "language"
+        ],
+        "title": "SymbolFileOut",
+        "type": "object"
+      },
+      "SymbolHitOut": {
+        "properties": {
+          "complexity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complexity"
+          },
+          "complexity_is_approximate": {
+            "title": "Complexity Is Approximate",
+            "type": "boolean"
+          },
+          "doc_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Excerpt"
+          },
+          "end_col": {
+            "description": "Columns are 1-based characters; the end is exclusive.",
+            "title": "End Col",
+            "type": "integer"
+          },
+          "end_line": {
+            "title": "End Line",
+            "type": "integer"
+          },
+          "file": {
+            "$ref": "#/components/schemas/SymbolFileOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_exported": {
+            "title": "Is Exported",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "match": {
+            "description": "exact, prefix, substring, qualified or fuzzy; all without a query.",
+            "title": "Match",
+            "type": "string"
+          },
+          "max_nesting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Nesting"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "qualified_name": {
+            "title": "Qualified Name",
+            "type": "string"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "start_col": {
+            "title": "Start Col",
+            "type": "integer"
+          },
+          "start_line": {
+            "title": "Start Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "kind",
+          "name",
+          "qualified_name",
+          "signature",
+          "doc_excerpt",
+          "is_exported",
+          "start_line",
+          "start_col",
+          "end_line",
+          "end_col",
+          "complexity",
+          "complexity_is_approximate",
+          "max_nesting",
+          "file",
+          "match"
+        ],
+        "title": "SymbolHitOut",
+        "type": "object"
+      },
+      "SymbolOut": {
+        "properties": {
+          "complexity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complexity"
+          },
+          "complexity_is_approximate": {
+            "title": "Complexity Is Approximate",
+            "type": "boolean"
+          },
+          "doc_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Excerpt"
+          },
+          "end_col": {
+            "description": "Columns are 1-based characters; the end is exclusive.",
+            "title": "End Col",
+            "type": "integer"
+          },
+          "end_line": {
+            "title": "End Line",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_exported": {
+            "title": "Is Exported",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_nesting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Nesting"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "qualified_name": {
+            "title": "Qualified Name",
+            "type": "string"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "start_col": {
+            "title": "Start Col",
+            "type": "integer"
+          },
+          "start_line": {
+            "title": "Start Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "kind",
+          "name",
+          "qualified_name",
+          "signature",
+          "doc_excerpt",
+          "is_exported",
+          "start_line",
+          "start_col",
+          "end_line",
+          "end_col",
+          "complexity",
+          "complexity_is_approximate",
+          "max_nesting"
+        ],
+        "title": "SymbolOut",
+        "type": "object"
+      },
+      "SymbolPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolHitOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "SymbolPageOut",
+        "type": "object"
+      },
+      "SymbolRefOut": {
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileRefOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "qualified_name": {
+            "title": "Qualified Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "qualified_name",
+          "kind",
+          "file"
+        ],
+        "title": "SymbolRefOut",
+        "type": "object"
+      },
+      "SymbolUseOut": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "symbol": {
+            "$ref": "#/components/schemas/SymbolRefOut"
+          }
+        },
+        "required": [
+          "symbol",
+          "kind",
+          "confidence",
+          "line"
+        ],
+        "title": "SymbolUseOut",
+        "type": "object"
+      },
+      "TreeEntryOut": {
+        "properties": {
+          "directory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "directory",
+              "file"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "path",
+          "directory",
+          "file"
+        ],
+        "title": "TreeEntryOut",
+        "type": "object"
+      },
+      "TreeOut": {
+        "properties": {
+          "directory": {
+            "$ref": "#/components/schemas/DirectoryOut"
+          },
+          "entries": {
+            "description": "Folders first, then files, each by name.",
+            "items": {
+              "$ref": "#/components/schemas/TreeEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "directory",
+          "entries",
+          "next_cursor"
+        ],
+        "title": "TreeOut",
         "type": "object"
       },
       "UploadAcceptedOut": {
@@ -3288,6 +5018,108 @@
         ]
       }
     },
+    "/api/v1/orgs/{workspace_id}/projects/{project_id}/snapshots": {
+      "get": {
+        "operationId": "list_snapshots_api_v1_orgs__workspace_id__projects__project_id__snapshots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Snapshots",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
     "/api/v1/orgs/{workspace_id}/projects/{project_id}/uploads": {
       "get": {
         "operationId": "list_uploads_api_v1_orgs__workspace_id__projects__project_id__uploads_get",
@@ -3529,6 +5361,1198 @@
         "summary": "Upload Archive",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}": {
+      "get": {
+        "operationId": "get_snapshot_api_v1_orgs__workspace_id__snapshots__snapshot_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Snapshot",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/diagnostics": {
+      "get": {
+        "operationId": "list_diagnostics_api_v1_orgs__workspace_id__snapshots__snapshot_id__diagnostics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "error",
+                    "warning",
+                    "info"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Diagnostics",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/files/{file_id}": {
+      "get": {
+        "operationId": "get_file_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get File",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/files/{file_id}/content": {
+      "get": {
+        "operationId": "get_file_content_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get File Content",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/graph": {
+      "get": {
+        "operationId": "get_graph_api_v1_orgs__workspace_id__snapshots__snapshot_id__graph_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "default": "directory",
+              "enum": [
+                "directory",
+                "file"
+              ],
+              "title": "Level",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "focus",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Focus"
+            }
+          },
+          {
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depth"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_external",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include External",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_nodes",
+            "required": false,
+            "schema": {
+              "default": 1500,
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Max Nodes",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Graph",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/impact": {
+      "get": {
+        "operationId": "get_impact_api_v1_orgs__workspace_id__snapshots__snapshot_id__impact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File"
+            }
+          },
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depth"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Impact",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/symbols": {
+      "get": {
+        "operationId": "search_symbols_api_v1_orgs__workspace_id__snapshots__snapshot_id__symbols_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "class",
+                      "function",
+                      "method",
+                      "variable",
+                      "constant",
+                      "interface",
+                      "type_alias",
+                      "enum",
+                      "namespace"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 9,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path_prefix",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path Prefix"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exported",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exported"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Search Symbols",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/symbols/{symbol_id}": {
+      "get": {
+        "operationId": "get_symbol_api_v1_orgs__workspace_id__snapshots__snapshot_id__symbols__symbol_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "symbol_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Symbol Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Symbol",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/tree": {
+      "get": {
+        "operationId": "get_tree_api_v1_orgs__workspace_id__snapshots__snapshot_id__tree_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 1024,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Tree",
+        "tags": [
+          "snapshots"
         ]
       }
     }

@@ -64,6 +64,23 @@ test("an uploaded repository is analyzed by the worker", async ({ page }) => {
       },
     },
   });
+
+  // The stored results can be explored: search, graph and source view.
+  const snapshot = `/api/v1/orgs/${workspace}/snapshots/${accepted.body?.snapshot_id as string}`;
+  const search = await callApi(page, "GET", `${snapshot}/symbols?q=main`);
+  const hits = search.body?.items as {
+    qualified_name: string;
+    file: { id: string; path: string };
+  }[];
+  expect(hits.map((hit) => hit.qualified_name)).toEqual(["main"]);
+  const graph = await callApi(page, "GET", `${snapshot}/graph?level=file`);
+  expect(graph.body).toMatchObject({ schema_version: "graph.v1", truncated: false });
+  const fileId = hits[0]?.file.id ?? "missing";
+  const source = await callApi(page, "GET", `${snapshot}/files/${fileId}/content`);
+  expect(source.body).toMatchObject({
+    available: true,
+    text: "def main():\n    print('hello')\n",
+  });
 });
 
 test("an archive whose path escapes its root is refused with a code", async ({ page }) => {

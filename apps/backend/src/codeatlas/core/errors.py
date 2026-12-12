@@ -140,3 +140,16 @@ class JobNotCancellableError(ConflictError):
 class JobNotRetryableError(ConflictError):
     code = "job_not_retryable"
     default_message = "This job can't be retried."
+
+
+# ---------------------------------------------------------------- snapshots
+
+
+class SnapshotNotReadyError(ConflictError):
+    code = "snapshot_not_ready"
+    default_message = "The snapshot has no results to explore: its analysis hasn't succeeded."
+
+
+class QueryTimeoutError(DomainError):
+    code = "query_timeout"
+    default_message = "The query took too long. Narrow it (a focus node, a lower depth) and retry."

@@ -114,6 +114,8 @@ class Settings(BaseSettings):
     job_max_attempts: int = Field(default=3, ge=1, le=10)
     jobs_per_workspace: int = Field(default=2, ge=1, le=100)
     analysis_timeout_seconds: int = Field(default=900, ge=10, le=24 * 3600)
+    # Exploration queries (search, graph, impact) are stopped after this (threat model T-API-4).
+    query_timeout_ms: int = Field(default=5000, ge=100, le=600_000)
     sandbox_memory_bytes: int = Field(default=1024 * MIB, ge=64 * MIB)
 
     # Rate limits (PRD FR-AUTH-7; ADR-0009). Windows: login 15 minutes, everything else 1 hour.

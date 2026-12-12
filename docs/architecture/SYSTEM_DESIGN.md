@@ -245,11 +245,12 @@ Key properties:
 5. **Determinism.** The sandbox sorts its traversal, assigns stable symbol keys and writes canonical
    JSON; the worker stores a SHA-256 digest of the results with the snapshot.
 
-Milestones 4 and 5 implement this flow up to the results: the sandbox reads every entry with
-counted bytes, classifies, parses and resolves it, and writes results schema version 2
-([ANALYSIS](ANALYSIS.md)); the worker validates the whole file and records its summary, digest and
-parser versions on the snapshot (`partial` when result limits were reached). Storing file contents
-as blobs and the result rows with `COPY` arrive with snapshot persistence in Milestone 6.
+Milestones 4 to 6 implement this flow: the sandbox reads every entry with counted bytes,
+classifies, parses and resolves it, and writes results schema version 2 ([ANALYSIS](ANALYSIS.md))
+and the parsed files' bytes named by their SHA-256. The worker validates the results, checks each
+content's size and hash again, stores contents as blobs once per workspace, and writes the
+snapshot's rows (through staging tables, since `COPY FROM` isn't allowed with row-level security)
+in the transaction that marks the snapshot ready or `partial`.
 
 ## 7. Background jobs
 
@@ -425,14 +426,20 @@ fixtures; the storage and API layers don't change.
   ],
   "counts": {"nodes": 41, "edges": 120, "omitted_nodes": 0},
   "truncated": false,
-  "warnings": [{"code": "UNRESOLVED_IMPORTS_PRESENT", "count": 6}]
+  "warnings": [{"code": "unresolved_imports_present", "count": 6}]
 }
 ```
 
 - Levels: `directory` (default; file edges rolled up with `weight` = number of file-level edges)
   and `file`. External packages appear as `external` nodes only when requested.
 - `focus` and `depth` return a neighborhood instead of the whole graph.
-- Responses are capped (1,500 nodes by default); `truncated` and `omitted_nodes` say what was cut.
+- Only resolved file-to-file edges are drawn: relationships the analyzer verified. Warnings
+  (lower case like the API's codes) name what could hide others: `unresolved_imports_present`,
+  `dynamic_imports_present`, `files_not_fully_parsed`, `snapshot_partial` and
+  `external_imports_hidden`. File nodes carry their status, so partly parsed files are visible.
+- Responses are capped (1,500 nodes by default, 5,000 at most, and 10,000 edges); nodes are kept
+  by distance from the focus, then degree. `truncated`, `omitted_nodes` and `omitted_edges` say
+  what was cut.
   The UI shows this instead of pretending the graph is complete.
 
 ### 10.2 Impact analysis v1 (`impact.v1`)
@@ -440,10 +447,12 @@ fixtures; the storage and API layers don't change.
 1. Input: one or more files, or a symbol (mapped to its file; symbol-level precision needs
    references, which are partial in the MVP, so the response states `granularity: "file"`).
 2. Reverse breadth-first search over resolved file-to-file edges, default depth 3, maximum 10.
-3. Each dependent carries its distance and one shortest path as evidence.
+3. Each dependent carries its distance and one shortest path (`via`) as evidence; ties are broken
+   by path, so results are deterministic. For a symbol, its approximate references are listed too.
 4. `completeness` is `may_be_incomplete` with reasons when the snapshot contains unresolved or
-   dynamic imports, or when the depth limit cut the search; otherwise `complete_for_static_imports`.
-   It is never reported as simply "complete".
+   dynamic imports, files that didn't fully parse or left-out rows, or when the depth limit cut the
+   search (`depth_limit_reached`); otherwise `complete_for_static_imports`. It is never reported
+   as simply "complete".
 
 ## 11. Documentation generation
 
@@ -575,7 +584,9 @@ flowchart LR
 
 ## 17. Performance and scaling
 
-- Bulk inserts use PostgreSQL `COPY` through psycopg; indexes support every list and search query;
+- Bulk inserts use PostgreSQL `COPY` through psycopg into staging tables, then `INSERT … SELECT`
+  (row-level security forbids `COPY FROM` into the tables themselves); indexes support every list
+  and search query;
   trigram indexes back fuzzy symbol and path search ([DATA_MODEL §6](DATA_MODEL.md#6-indexes-and-query-patterns)).
 - All list endpoints paginate; graph and impact responses are capped; statement timeouts bound
   expensive queries.

@@ -15,6 +15,7 @@ produce the same results (PRD FR-ANL-7, NFR-DET-1).
 """
 
 import posixpath
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -33,6 +34,7 @@ from codeatlas_analysis.model import (
     MAX_EXTERNAL,
     MAX_MODULE,
     MAX_NOTE,
+    PARSED_STATUSES,
     Binding,
     Confidence,
     Diagnostic,
@@ -68,6 +70,7 @@ class EngineLimits:
     max_references: int = 1_000_000
     max_diagnostics: int = 10_000
     detail_bytes: int = 48 * MIB  # serialized symbols, edges, references and diagnostics
+    content_bytes: int = 256 * MIB  # parsed files' contents handed over for the source view
 
 
 @dataclass(slots=True)
@@ -407,17 +410,27 @@ def _resolve_references(files: list[FileOutcome], edges: list[Edge]) -> list[Ref
     return references
 
 
+type ContentSink = Callable[[str, bytes], None]
+
+
 def analyze_archive(
     archive: Path,
     archive_limits: ArchiveLimits,
     limits: EngineLimits | None = None,
     progress: ProgressCallback | None = None,
+    content_sink: ContentSink | None = None,
 ) -> Analysis:
     """Run the whole pipeline on an archive. Raises ``ArchiveRejectedError`` for archives the
-    second line of defense refuses."""
+    second line of defense refuses.
+
+    ``content_sink`` receives the SHA-256 and bytes of each parsed file (status ``analyzed`` or
+    ``parse_error``), once per distinct content, until ``limits.content_bytes`` is used up; the
+    sandbox hands them to the worker for the source view."""
     limits = limits or EngineLimits()
     files: list[FileOutcome] = []
     configs: dict[str, bytes] = {}
+    handed_over: set[str] = set()
+    budget = [limits.content_bytes]
     with open_archive(archive, archive_limits) as reader:
         environments = classify.virtual_environments(reader.paths)
 
@@ -431,7 +444,20 @@ def analyze_archive(
         def on_file(record: FileRecord, content: bytes | None) -> None:
             if content is not None and classify.is_config_file(record.path):
                 configs[record.path] = content
-            files.append(_analyze_file(record, content, environments, limits, archive_limits))
+            outcome = _analyze_file(record, content, environments, limits, archive_limits)
+            files.append(outcome)
+            digest = record.sha256
+            if (
+                content_sink is not None
+                and content is not None
+                and digest is not None
+                and outcome.status in PARSED_STATUSES
+                and digest not in handed_over
+                and len(content) <= budget[0]
+            ):
+                content_sink(digest, content)
+                handed_over.add(digest)
+                budget[0] -= len(content)
 
         inventory = reader.read(
             keep=keep, retain_bytes=limits.parse_bytes, on_file=on_file, progress=progress

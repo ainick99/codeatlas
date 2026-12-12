@@ -22,7 +22,7 @@ Details: [product requirements](docs/product/PRD.md).
 | Area | Implemented so far (Milestones 2–4) |
 |---|---|
 | Web app | Next.js 16 app with a foundation page that checks API connectivity through the same origin; the sign-in and dashboard UI arrive in Milestone 7 |
-| API | FastAPI with health and readiness checks, request IDs, problem+json errors, security headers, structured logs; accounts (sign-up, sign-in, sessions, password change, reset and email verification), workspaces, members and roles ([endpoints](docs/api/README.md)) |
+| API | FastAPI with health and readiness checks, request IDs, problem+json errors, security headers, structured logs; accounts (sign-up, sign-in, sessions, password change, reset and email verification), workspaces, members and roles; projects, ZIP uploads and jobs; snapshot exploration (file tree, module and symbol detail, source view, symbol search, dependency graph and change impact) ([endpoints](docs/api/README.md)) |
 | Security | Argon2id passwords with a NIST-style policy, server-side sessions in `HttpOnly` cookies, CSRF tokens plus Fetch Metadata checks, rate limits in PostgreSQL, security and audit events, tenant isolation enforced by the API and by forced row-level security, least-privilege database roles |
 | Database | PostgreSQL 18 with Alembic migrations, applied by a one-off `migrate` container |
 | Projects and ingestion | Projects, ZIP uploads streamed under a size limit with idempotent retries, two lines of archive checks against traversal, bombs, links, lying headers and malformed archives, archive retention and purges |

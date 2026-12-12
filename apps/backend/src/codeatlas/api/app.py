@@ -9,7 +9,16 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from codeatlas import __version__
 from codeatlas.api.errors import document_error_responses, install_error_handlers
 from codeatlas.api.middleware import RequestContextMiddleware
-from codeatlas.api.routes import account, activity, auth, health, jobs, projects, workspaces
+from codeatlas.api.routes import (
+    account,
+    activity,
+    auth,
+    health,
+    jobs,
+    projects,
+    snapshots,
+    workspaces,
+)
 from codeatlas.core.config import Settings, get_settings
 from codeatlas.db.engine import create_db_engine
 from codeatlas.db.migrate import head_revision
@@ -53,7 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.blobs = LocalFilesystemBlobStore.from_settings(settings)
 
     install_error_handlers(app)
-    for module in (health, auth, account, workspaces, projects, jobs, activity):
+    for module in (health, auth, account, workspaces, projects, jobs, activity, snapshots):
         app.include_router(module.router)
     document_error_responses(app)
 

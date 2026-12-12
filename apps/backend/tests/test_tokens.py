@@ -40,4 +40,7 @@ def test_csrf_tokens_are_bound_to_the_session_and_the_secret() -> None:
     assert not csrf_token_matches(SECRET, session_b, token_a)
     assert not csrf_token_matches(SECRET, session_a, None)
     assert not csrf_token_matches(SECRET, session_a, "")
-    assert not csrf_token_matches(SECRET, session_a, token_a[:-1] + "A")
+    # Tamper with the last character, choosing one it doesn't already have (it was "A" about
+    # once in 64 runs, which left the token unchanged and made this test flaky).
+    tampered = token_a[:-1] + ("B" if token_a.endswith("A") else "A")
+    assert not csrf_token_matches(SECRET, session_a, tampered)

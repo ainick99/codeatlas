@@ -5,14 +5,14 @@
 > end of every milestone and before any long pause or context reset.
 
 **Last updated:** 2026-12-12
-**Current state:** Milestone 5 (Prompt 5 — static analysis engine) complete, verified and
-**approved by the owner on 2026-12-12** (all decisions in §5 accepted, commit approved); committed
-locally. Milestone 6 (search, graph model and impact analysis foundations) is next, after the
+**Current state:** Milestone 6 (Prompt 6 — search, graph model and impact analysis foundations)
+complete, verified and **approved by the owner on 2026-12-12** (all decisions in §5 accepted,
+commit approved); committed locally. Milestone 7 (frontend product experience) is next, after the
 owner's go-ahead.
 **Product features implemented:** accounts, sessions, account recovery, workspaces, members and
-roles, projects, secure ZIP uploads and background analysis of Python and JavaScript/TypeScript, as
-an API ([endpoints](api/README.md)); analysis results are summarized on snapshots and become
-queryable in Milestone 6; no product UI yet (Milestone 7).
+roles, projects, secure ZIP uploads, background analysis of Python and JavaScript/TypeScript, and
+snapshot exploration (tree, module and symbol detail, source view, symbol search, dependency graph,
+change impact), as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
 
 ---
 
@@ -20,7 +20,7 @@ queryable in Milestone 6; no product UI yet (Milestone 7).
 
 | Item | State |
 |---|---|
-| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4) and the Milestone 5 commit; nothing pushed; no remote |
+| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4), `d5ede18` (Milestone 5) and the Milestone 6 commit; nothing pushed; no remote |
 | Product and architecture docs | PRD, system design, data model, threat model, 17 ADRs (all accepted) |
 | Web app (`apps/web`) | Next.js 16.5.1 foundation page, health route, typed API client (now covering auth, account and workspace endpoints), unit tests, 7 E2E tests |
 | Backend (`apps/backend`) | FastAPI app (health, readiness incl. migration check, request IDs, problem+json documented in OpenAPI, security headers, structured logs); `identity` (Argon2id passwords and policy, server-side sessions, CSRF tokens, rate limits and progressive delays, reset and verification tokens, email outbox, security events); `tenancy` (workspaces, memberships, role matrix); `audit` (append-only events); Alembic migration `0001` with forced row-level security, a last-owner trigger and least-privilege grants; worker delivering the email outbox |
@@ -82,6 +82,8 @@ queryable in Milestone 6; no product UI yet (Milestone 7).
 | R23 | A crash inside tree-sitter's C code (memory corruption on crafted input) ends the sandbox child, so the whole analysis is retried and then fails, rather than skipping one file | Accepted by the owner on 2026-12-12 (§5): the child is isolated and limited (ADR-0010); isolating each file in its own process would multiply the cost. Revisit with the dedicated sandbox container in Milestone 11 |
 | R24 | tree-sitter-typescript 0.23.2 rejects some valid TypeScript (seen: `import()` types in construct signatures of a `.d.ts`) | Mitigated: such files get `parse_error` with the symbols recovered, and the diagnostic names parser limits, not the user's code; documented in ANALYSIS §6. Revisit when a newer grammar is released |
 | R25 | Docker Desktop stopped during the Milestone 5 session (no processes left; cause unknown) | Restarted; the stack came back healthy with its data. Docker's disk image is still on C: |
+| R26 | If the worker stores a content blob and its transaction then fails, the file stays in storage without a row (an orphan), since storage and database can't commit together | Accepted: contents are deduplicated, so the next analysis of the same file reuses the key; a sweep of orphaned blobs comes with the retention jobs (Milestone 11) |
+| R27 | The Python suite grew to about 7 minutes (538 tests), mostly real sandbox runs in the snapshot and isolation tests | Accepted for now; the isolation fixture only analyzes for snapshot routes. Revisit with CI timings in Milestone 12 |
 | R21 | Migration `0001` was revised before its first commit, so a database built from an earlier draft no longer matches it | **Resolved locally:** the dev database was recreated. Rule added to DATA_MODEL §9: committed migrations are never edited |
 
 ## 4. Execution plan (gated milestones)
@@ -94,13 +96,43 @@ queryable in Milestone 6; no product UI yet (Milestone 7).
 | 3 | 3 | Schema and migrations, auth, workspaces, roles, RLS | Isolation, role and session tests pass | Done (approved and committed 2026-12-11) |
 | 4 | 4 | Projects, secure ZIP ingestion, PostgreSQL job queue | Adversarial-archive, queue, isolation tests | Done (approved and committed 2026-12-11) |
 | 5 | 5 | Analysis model, sandbox, Python then JS/TS adapters | Golden-file tests incl. malformed sources | Done (approved and committed 2026-12-12) |
-| 6 | 6 | Snapshot persistence; tree, search, graph, summary APIs; impact v1 | Graph correctness, pagination, isolation | Pending |
+| 6 | 6 | Snapshot persistence; tree, search, graph, summary APIs; impact v1 | Graph correctness, pagination, isolation | Done (approved and committed 2026-12-12) |
 | 7 | 7 | Product UI on real APIs | Component and E2E tests | Pending |
 | 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Pending |
 | — | — | Stability gate: ZIP-based product works end to end | E2E journey green | — |
 | 9–15 | 9–15 | GitHub, teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Approved by the owner on 2026-12-12 (Milestone 6)
+
+The owner approved all recommendations and the commit.
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Results are bulk-loaded by `COPY` into temporary staging tables, then `INSERT … SELECT`, instead of `COPY` into the tables: PostgreSQL refuses `COPY FROM` into tables with row-level security, which every tenant table forces. DATA_MODEL §7 and SYSTEM_DESIGN updated | Accepted |
+| 2 | The source view stores only parsed files' contents (at most 1 MiB each, 256 MiB per analysis); other files answer `available: false` with their status as the reason | Accepted |
+| 3 | Snapshot retention (latest 10 per project, NFR-PRIV-3) and an orphaned-blob sweep move to Milestone 11 with the other retention jobs; until then snapshots accumulate (development data only). Blobs are already removed when their last project is purged | Accepted |
+| 4 | Hotspots rank files by total complexity × log2(2 + lines of code), labeled approximate | Accepted |
+| 5 | Graph and impact warning codes are lower case (`unresolved_imports_present`), like the API's other codes, instead of SYSTEM_DESIGN's upper-case example | Accepted |
+| 6 | Commit Milestone 6 | Committed locally; not pushed |
+
+### Implementation choices made in Milestone 6 (within accepted ADRs)
+
+- The sandbox hands parsed files' bytes to the worker as `contents/<sha256>`; the worker never
+  opens the archive itself, and checks each content's size and hash before storing it.
+- Blob writes and blob cleanup take the same transaction-scoped advisory lock per workspace, so a
+  purge can't delete a blob an analysis is about to reuse.
+- Exploration reads only finished snapshots (`ready` or `partial`, else 409 `snapshot_not_ready`);
+  every list uses an opaque keyset cursor over a unique sort key. Symbol-search cursors carry the
+  database's `lower(name)`, not Python's, which differ for some non-ASCII letters.
+- Symbol search ranks exact, prefix, substring, qualified-name and trigram (`pg_trgm`, enabled by
+  migration `0004`) matches in that order, and labels each hit.
+- Graph and impact use resolved edges only; caps, focus depth and impact depth are bounded, and
+  search, graph and impact run under a 5-second statement timeout (503 `query_timeout`).
+- File content is returned inside JSON as text, decoded the way the analyzer decoded it.
+- The flaky Milestone 3 CSRF token test (it tampered with a token's last character by setting it
+  to `A`, a no-op once in 64 runs) now always changes the character.
 
 ### Approved by the owner on 2026-12-12 (Milestone 5)
 
@@ -234,6 +266,56 @@ Milestone 1 threat model and is unchanged.
 | Docker disk location or C: space | Approved in Milestone 4; still to be done (owner's clicks, see above) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
+
+### Milestone 6 — Search, graph model and impact analysis foundations (2026-12-12)
+
+**Built:** migration `0004` (`pg_trgm`; `blobs`, `snapshot_directories`, `snapshot_files`,
+`symbols`, `dependency_edges`, `symbol_references`, `diagnostics`, each with forced row-level
+security, composite foreign keys inside the workspace, the indexes of DATA_MODEL §6, read-only
+grants for the API and insert grants for the worker); persistence in the worker (contents handed
+over by the sandbox, checked and stored once per workspace; all rows written through staging tables
+in the transaction that marks the snapshot ready); blob cleanup in the project purge; ten
+read-only API routes: snapshot history and summary, lazy tree, module detail, file content, symbol
+search and detail, diagnostics, the `graph.v1` dependency graph (directory or file level, focus and
+depth, external packages, caps with explicit truncation, warnings) and `impact.v1` change impact
+(reverse BFS with distances, shortest-path evidence and completeness reasons); statement timeouts
+for expensive queries. Docs: API README (endpoints and exploration rules), DATA_MODEL,
+SYSTEM_DESIGN §6 and §10, THREAT_MODEL (T-TEN-4, T-WEB-3, T-API-4), ANALYSIS, README.
+
+**Verification performed (real results, final state):**
+
+| Check | Command | Result |
+|---|---|---|
+| One entry point | `pnpm check` | Exit code 0 |
+| Python formatting, lint, types | `ruff format --check`, `ruff check`, `python -m mypy` (strict) | Pass; no issues in 129 source files |
+| Module contracts | `lint-imports` (container) | 2 kept, 0 broken |
+| Python tests | `pnpm test:py` (container) | **538 passed** (510 before this milestone), none skipped |
+| Coverage | `pytest --cov --cov-branch` on the snapshot and worker tests | New code 95% branch: routes 99%, persistence 98%, graph and impact 97%, queries 91% |
+| Schema | `test_schema.py` | Models and migrations agree; RLS forced on all 7 new tables; grant matrix updated on purpose; migrations roll back and reapply |
+| Persistence | `test_a_finished_analysis_is_stored_as_rows` | Row counts per table equal the results summary; every parsed file's content stored |
+| Blobs (T-TEN-4) | `test_blobs_are_shared_within_a_workspace_and_removed_with_their_last_project` | Shared within a workspace, separate rows and prefixes across workspaces, removed when their last project is purged |
+| Graph (AC-10) | `test_the_file_graph_holds_exactly_the_verified_edges`, directory roll-up, focus, external and cap tests | Exactly the 8 node and 8 edge expectations derived by hand from the monorepo fixture's 9 resolved imports; caps report omitted nodes and edges |
+| Pagination (AC-10) | `test_paging_through_10000_symbols_returns_each_exactly_once` | 10,000 symbols in 50 pages, each exactly once |
+| Impact (FR-IMP-1) | Impact tests | Distances, shortest paths, depth limits, reasons; a clean snapshot is `complete_for_static_imports` |
+| Isolation (AC-2) | `test_tenant_isolation.py` | All 27 workspace routes (10 new) return 404 to outsiders and 401 without a session; the database hides the new tables' rows without a workspace context |
+| Timeouts (T-API-4) | `test_slow_queries_are_stopped_and_reported` | A query over the limit becomes `query_timeout` (503) |
+| Migrations on the dev database | `python -m codeatlas.db.migrate upgrade` and `check` | `0003 -> 0004` applied; models and schema agree; readiness 200 |
+| Web | `pnpm check:web` | Pass |
+| API contract | `pnpm openapi` | 44 operations (34 before) |
+| End to end | `playwright test`, Edge | **9 passed**; the upload test now also searches, graphs and reads the source of the analyzed snapshot through the edge proxy |
+| Secrets | gitleaks 8.30.1 `dir` | No leaks found |
+| Dependencies | `uv.lock`, `pnpm-lock.yaml` | Unchanged (no new dependencies) |
+| Docs | Link check | 146 relative links and anchors resolve |
+
+**Defects found and fixed during the milestone:** `COPY FROM` is refused by PostgreSQL on tables
+with row-level security (found while designing; loading goes through staging tables); Python's and
+PostgreSQL's `lower()` disagree for some non-ASCII letters, which could have skipped or repeated
+search results across pages; a flaky Milestone 3 token test.
+
+**Not run or not verified:** GitHub Actions (no remote); E2E with Playwright's bundled Chromium;
+query latency against NFR-PERF-1 on the reference dataset (Milestone 12); graph and impact on
+snapshots near the PRD §9 limits (they load the snapshot's edges into the API process, bounded by
+the statement timeout until Milestone 12 measures them); snapshot retention (Milestone 11).
 
 ### Milestone 5 — Static analysis engine (2026-12-12)
 
@@ -432,10 +514,9 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 ## 7. Next actions
 
-1. Owner: give the go-ahead for Milestone 6.
+1. Owner: give the go-ahead for Milestone 7.
 2. Owner: move Docker's disk image to D: (§5) when convenient; update Node to 26 LTS; choose a
    license before anything is published.
-3. Claude, Milestone 6 (after the go-ahead): persist snapshot files, symbols, edges, references and
-   diagnostics (`COPY` in one transaction); tree, symbol search, symbol and module detail, graph
-   and summary APIs with pagination and tenant scoping; a versioned graph schema; first-pass
-   change impact; the hotspot ranking.
+3. Claude, Milestone 7 (after the go-ahead): the frontend product experience: sign-in, workspaces and
+   projects, uploads with job progress, the overview dashboard, file tree and source view, symbol
+   search and detail, the interactive graph with an accessible list view, and impact.

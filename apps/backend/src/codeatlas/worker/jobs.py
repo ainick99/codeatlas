@@ -10,7 +10,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import Engine, delete, func, select
+from sqlalchemy import Engine, delete, exists, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from codeatlas.audit.service import record_event
@@ -21,6 +21,8 @@ from codeatlas.ingestion.service import archive_limits
 from codeatlas.jobs import queue
 from codeatlas.jobs.models import Job, JobKind, JobStatus
 from codeatlas.projects.models import Project
+from codeatlas.snapshots.models import AnalysisSnapshot, Blob, SnapshotFile
+from codeatlas.snapshots.persist import lock_workspace_blobs, persist_snapshot, store_contents
 from codeatlas.snapshots.service import AnalysisTarget, Outcome, settle_analysis
 from codeatlas.storage.blobs import BlobNotFoundError, BlobStore
 from codeatlas.storage.scratch import scratch_directory
@@ -31,6 +33,7 @@ from codeatlas.worker.sandbox import (
     run_sandbox,
 )
 from codeatlas_analysis.results import InvalidResultsError, parse_results
+from codeatlas_analysis.sandbox import CONTENTS_DIRECTORY
 
 PURGE_RETRY_SECONDS = 60
 
@@ -112,8 +115,8 @@ def _analysis_target(ctx: JobContext) -> AnalysisTarget:
 
 
 def analyze_upload(ctx: JobContext) -> None:
-    """Milestone 4: the authoritative archive read in the sandbox, settled into the snapshot.
-    The parsers join this same sandbox run in Milestone 5."""
+    """Run the sandbox on the archive (ADR-0010), validate its results, then store the parsed
+    files' contents and the snapshot's rows and mark it ready, in one transaction."""
     target = _analysis_target(ctx)
     with ctx.session() as db:
         upload = db.get(SourceUpload, target.upload_id)
@@ -165,23 +168,45 @@ def analyze_upload(ctx: JobContext) -> None:
                 f"The analysis process stopped unexpectedly (exit code {exc.exit_code}).",
             ) from exc
 
-    try:
-        results = parse_results(raw, limits)
-    except InvalidResultsError as exc:
-        raise PermanentJobError(
-            "results_invalid", "The analysis produced invalid results."
-        ) from exc
-    if results.status == "rejected" and results.error_code is not None:
-        raise PermanentJobError(
-            results.error_code.value, results.error_message or "The archive was refused."
-        )
+        try:
+            results = parse_results(raw, limits)
+        except InvalidResultsError as exc:
+            raise PermanentJobError(
+                "results_invalid", "The analysis produced invalid results."
+            ) from exc
+        if results.status == "rejected" and results.error_code is not None:
+            raise PermanentJobError(
+                results.error_code.value, results.error_message or "The archive was refused."
+            )
 
-    ctx.heartbeat("saving_results", 95)
-    with ctx.session() as db:
-        settle_analysis(
-            db, target, outcome=Outcome.SUCCEEDED, settings=ctx.settings, results=results
-        )
-        ctx.succeed(db)
+        ctx.heartbeat("saving_results", 92)
+        organization_id = ctx.job.organization_id
+        with ctx.session() as db:
+            if db.get(AnalysisSnapshot, target.snapshot_id) is not None:  # not purged meanwhile
+                lock_workspace_blobs(db, organization_id)
+                try:
+                    stored = store_contents(
+                        db,
+                        ctx.blobs,
+                        organization_id,
+                        workdir / "output" / CONTENTS_DIRECTORY,
+                        results,
+                    )
+                except OSError as exc:
+                    raise TransientJobError(
+                        "storage_unavailable", "File storage was unavailable."
+                    ) from exc
+                persist_snapshot(
+                    db,
+                    organization_id=organization_id,
+                    snapshot_id=target.snapshot_id,
+                    results=results,
+                    stored=stored,
+                )
+            settle_analysis(
+                db, target, outcome=Outcome.SUCCEEDED, settings=ctx.settings, results=results
+            )
+            ctx.succeed(db)
 
 
 def settle_analysis_failure(
@@ -262,12 +287,13 @@ def purge_project(ctx: JobContext) -> None:
     except OSError as exc:
         raise TransientJobError("storage_unavailable", "File storage was unavailable.") from exc
     with ctx.session() as db:
-        # Uploads, snapshots and the project's jobs go with it (ON DELETE CASCADE).
+        # Uploads, snapshots, their rows and the project's jobs go with it (ON DELETE CASCADE).
         db.execute(
             delete(Project).where(
                 Project.id == project_id, Project.organization_id == ctx.job.organization_id
             )
         )
+        removed = remove_unused_blobs(ctx, db)
         record_event(
             db,
             organization_id=ctx.job.organization_id,
@@ -276,9 +302,40 @@ def purge_project(ctx: JobContext) -> None:
             target_type="project",
             target_id=project_id,
             project_id=project_id,
-            details={"archives": len(keys)},
+            details={"archives": len(keys), "contents": removed},
         )
         ctx.succeed(db)
+
+
+def remove_unused_blobs(ctx: JobContext, db: Session) -> int:
+    """Delete the workspace's stored contents that no remaining snapshot uses: files first, then
+    rows, under the workspace's blob lock so a concurrent analysis can't reuse one midway."""
+    organization_id = ctx.job.organization_id
+    lock_workspace_blobs(db, organization_id)
+    in_use = exists().where(
+        SnapshotFile.organization_id == Blob.organization_id,
+        SnapshotFile.content_sha256 == Blob.sha256,
+        SnapshotFile.has_content,
+    )
+    unused = db.execute(
+        select(Blob.sha256, Blob.storage_key).where(
+            Blob.organization_id == organization_id, ~in_use
+        )
+    ).all()
+    try:
+        for row in unused:
+            ctx.blobs.delete(row.storage_key)
+    except OSError as exc:
+        raise TransientJobError("storage_unavailable", "File storage was unavailable.") from exc
+    digests = [row.sha256 for row in unused]
+    for start in range(0, len(digests), 5000):
+        db.execute(
+            delete(Blob).where(
+                Blob.organization_id == organization_id,
+                Blob.sha256.in_(digests[start : start + 5000]),
+            )
+        )
+    return len(digests)
 
 
 # ---------------------------------------------------------------- registry

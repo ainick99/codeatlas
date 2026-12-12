@@ -22,7 +22,7 @@ from codeatlas_analysis.results import (
     canonical_json,
     parse_results,
 )
-from codeatlas_analysis.sandbox import PROGRESS_FILE, RESULTS_FILE, run
+from codeatlas_analysis.sandbox import CONTENTS_DIRECTORY, PROGRESS_FILE, RESULTS_FILE, run
 
 DEFAULTS = ArchiveLimits()
 
@@ -145,7 +145,16 @@ def test_the_sandbox_writes_only_fixed_names(zips: Any, tmp_path: Path) -> None:
 
     run(sample(zips), output, DEFAULTS)
 
-    assert sorted(item.name for item in output.iterdir()) == [PROGRESS_FILE, RESULTS_FILE]
+    assert sorted(item.name for item in output.iterdir()) == [
+        CONTENTS_DIRECTORY,
+        PROGRESS_FILE,
+        RESULTS_FILE,
+    ]
+    # Parsed files' bytes, each named by the SHA-256 of its content: never by an archive name.
+    contents = sorted((output / CONTENTS_DIRECTORY).iterdir())
+    assert len(contents) == 3  # a.py, b.py and broken.py; the link isn't read
+    for item in contents:
+        assert hashlib.sha256(item.read_bytes()).hexdigest() == item.name
     assert json.loads((output / PROGRESS_FILE).read_text()) == {"processed": 4, "total": 4}
 
 

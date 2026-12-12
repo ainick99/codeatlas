@@ -451,6 +451,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{workspace_id}/projects/{project_id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Snapshots */
+        get: operations["list_snapshots_api_v1_orgs__workspace_id__projects__project_id__snapshots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{workspace_id}/projects/{project_id}/uploads": {
         parameters: {
             query?: never;
@@ -473,6 +490,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Snapshot */
+        get: operations["get_snapshot_api_v1_orgs__workspace_id__snapshots__snapshot_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Diagnostics */
+        get: operations["list_diagnostics_api_v1_orgs__workspace_id__snapshots__snapshot_id__diagnostics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["get_file_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/files/{file_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File Content */
+        get: operations["get_file_content_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Graph */
+        get: operations["get_graph_api_v1_orgs__workspace_id__snapshots__snapshot_id__graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Impact */
+        get: operations["get_impact_api_v1_orgs__workspace_id__snapshots__snapshot_id__impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/symbols": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Symbols */
+        get: operations["search_symbols_api_v1_orgs__workspace_id__snapshots__snapshot_id__symbols_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/symbols/{symbol_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Symbol */
+        get: operations["get_symbol_api_v1_orgs__workspace_id__snapshots__snapshot_id__symbols__symbol_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tree */
+        get: operations["get_tree_api_v1_orgs__workspace_id__snapshots__snapshot_id__tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -488,6 +658,16 @@ export interface components {
              */
             status: "accepted";
         };
+        /** CaveatOut */
+        CaveatOut: {
+            /**
+             * Code
+             * @description unresolved_imports_present, dynamic_imports_present, files_not_fully_parsed, snapshot_partial, external_imports_hidden or depth_limit_reached.
+             */
+            code: string;
+            /** Count */
+            count: number;
+        };
         /** CheckResult */
         CheckResult: {
             /** Duration Ms */
@@ -501,6 +681,119 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "error";
+        };
+        /** ComplexityOut */
+        ComplexityOut: {
+            /**
+             * Approximate
+             * @default true
+             * @constant
+             */
+            approximate: true;
+            /** Max */
+            max: number;
+            /** Total */
+            total: number;
+        };
+        /** DependentOut */
+        DependentOut: {
+            /**
+             * Distance
+             * @description Import steps from this file to an input file.
+             */
+            distance: number;
+            file: components["schemas"]["FileRefOut"];
+            /**
+             * Via
+             * @description One shortest path, from this file to an input file.
+             */
+            via: string[];
+        };
+        /** DiagnosticCountOut */
+        DiagnosticCountOut: {
+            /** Code */
+            code: string;
+            /** Count */
+            count: number;
+            /** Severity */
+            severity: string;
+        };
+        /** DiagnosticOut */
+        DiagnosticOut: {
+            /** Code */
+            code: string;
+            /** Col */
+            col: number | null;
+            file: components["schemas"]["FileRefOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line */
+            line: number | null;
+            /** Message */
+            message: string;
+            /** Severity */
+            severity: string;
+        };
+        /** DiagnosticPageOut */
+        DiagnosticPageOut: {
+            /** Items */
+            items: components["schemas"]["DiagnosticOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** DirectoryOut */
+        DirectoryOut: {
+            /**
+             * File Count
+             * @description Files at any depth below this folder.
+             */
+            file_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Loc Code */
+            loc_code: number;
+            /**
+             * Path
+             * @description "" for the root.
+             */
+            path: string;
+            /** Symbol Count */
+            symbol_count: number;
+        };
+        /** EdgeOut */
+        EdgeOut: {
+            /** Col */
+            col: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Imported Names */
+            imported_names: string[];
+            /** Kind */
+            kind: string;
+            /** Line */
+            line: number;
+            /**
+             * Resolution
+             * @description resolved, stdlib, external, unresolved or dynamic.
+             */
+            resolution: string;
+            /** Resolution Note */
+            resolution_note: string | null;
+            source: components["schemas"]["FileRefOut"];
+            /** Specifier */
+            specifier: string;
+            target: components["schemas"]["FileRefOut"] | null;
+            /** Target External */
+            target_external: string | null;
         };
         /** EmailVerifyIn */
         EmailVerifyIn: {
@@ -552,6 +845,179 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** FileContentOut */
+        FileContentOut: {
+            /** Available */
+            available: boolean;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Language */
+            language: string | null;
+            /** Line Count */
+            line_count: number | null;
+            /** Path */
+            path: string;
+            /**
+             * Reason
+             * @description Why the text isn't available: the file's status, or not_stored.
+             */
+            reason: string | null;
+            /**
+             * Text
+             * @description The file's text with newlines normalized; display it as text, never as markup.
+             */
+            text: string | null;
+        };
+        /** FileDetailOut */
+        FileDetailOut: {
+            /** Diagnostics */
+            diagnostics: components["schemas"]["DiagnosticOut"][];
+            /** Diagnostics Truncated */
+            diagnostics_truncated: boolean;
+            file: components["schemas"]["FileOut"];
+            /** Importers */
+            importers: components["schemas"]["EdgeOut"][];
+            /** Importers Total */
+            importers_total: number;
+            /** Imports */
+            imports: components["schemas"]["EdgeOut"][];
+            /** Imports Truncated */
+            imports_truncated: boolean;
+            /** Symbols */
+            symbols: components["schemas"]["SymbolOut"][];
+            /** Symbols Truncated */
+            symbols_truncated: boolean;
+        };
+        /** FileOut */
+        FileOut: {
+            complexity: components["schemas"]["ComplexityOut"] | null;
+            /** Content Sha256 */
+            content_sha256: string | null;
+            /** Doc Excerpt */
+            doc_excerpt: string | null;
+            /** Extension */
+            extension: string;
+            /** Fan In */
+            fan_in: number;
+            /** Fan Out */
+            fan_out: number;
+            /** Has Content */
+            has_content: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string | null;
+            lines: components["schemas"]["LinesOut"] | null;
+            /** Module Name */
+            module_name: string | null;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Status */
+            status: string;
+            /** Symbol Count */
+            symbol_count: number;
+        };
+        /** FileRankOut */
+        FileRankOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string | null;
+            /** Path */
+            path: string;
+            /** Value */
+            value: number;
+        };
+        /** FileRefOut */
+        FileRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Path */
+            path: string;
+        };
+        /** GraphCountsOut */
+        GraphCountsOut: {
+            /** Edges */
+            edges: number;
+            /** Nodes */
+            nodes: number;
+            /** Omitted Edges */
+            omitted_edges: number;
+            /** Omitted Nodes */
+            omitted_nodes: number;
+        };
+        /** GraphEdgeOut */
+        GraphEdgeOut: {
+            /** Id */
+            id: string;
+            /** Import Kinds */
+            import_kinds: string[];
+            /**
+             * Kind
+             * @default imports
+             * @constant
+             */
+            kind: "imports";
+            /** Resolution */
+            resolution: string;
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /**
+             * Weight
+             * @description Import statements between the two nodes.
+             */
+            weight: number;
+        };
+        /** GraphOut */
+        GraphOut: {
+            counts: components["schemas"]["GraphCountsOut"];
+            /** Depth */
+            depth: number | null;
+            /** Edges */
+            edges: components["schemas"]["GraphEdgeOut"][];
+            /** Focus */
+            focus: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "directory" | "file";
+            /** Nodes */
+            nodes: components["schemas"]["NodeOut"][];
+            /**
+             * Schema Version
+             * @default graph.v1
+             * @constant
+             */
+            schema_version: "graph.v1";
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+            /** Truncated */
+            truncated: boolean;
+            /** Warnings */
+            warnings: components["schemas"]["CaveatOut"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /**
@@ -561,6 +1027,49 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** ImpactOut */
+        ImpactOut: {
+            /**
+             * Completeness
+             * @enum {string}
+             */
+            completeness: "complete_for_static_imports" | "may_be_incomplete";
+            /** Dependents */
+            dependents: components["schemas"]["DependentOut"][];
+            /** Depth */
+            depth: number;
+            /**
+             * Granularity
+             * @description Dependents are files; symbol-level references are listed separately.
+             * @default file
+             * @constant
+             */
+            granularity: "file";
+            /** Reasons */
+            reasons: components["schemas"]["CaveatOut"][];
+            /**
+             * Schema Version
+             * @default impact.v1
+             * @constant
+             */
+            schema_version: "impact.v1";
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+            /** Symbol Id */
+            symbol_id: string | null;
+            /**
+             * Symbol References
+             * @description Approximate references to the input symbol, when one was given.
+             */
+            symbol_references: components["schemas"]["SymbolUseOut"][];
+            /** Targets */
+            targets: components["schemas"]["FileRefOut"][];
+            /** Truncated */
+            truncated: boolean;
         };
         /** JobOut */
         JobOut: {
@@ -609,6 +1118,17 @@ export interface components {
             /** Upload Id */
             upload_id: string | null;
         };
+        /** LinesOut */
+        LinesOut: {
+            /** Approximate */
+            approximate: boolean;
+            /** Blank */
+            blank: number;
+            /** Code */
+            code: number;
+            /** Comment */
+            comment: number;
+        };
         /** MemberOut */
         MemberOut: {
             /** Display Name */
@@ -630,6 +1150,52 @@ export interface components {
         /** MemberRoleIn */
         MemberRoleIn: {
             role: components["schemas"]["Role"];
+        };
+        /** NodeOut */
+        NodeOut: {
+            /** File Id */
+            file_id: string | null;
+            /**
+             * Id
+             * @description "dir:<path>", "file:<path>" or "ext:<package>".
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "directory" | "file" | "external";
+            /** Label */
+            label: string;
+            /** Language */
+            language: string | null;
+            /** Languages */
+            languages: {
+                [key: string]: number;
+            };
+            /** Metrics */
+            metrics: {
+                [key: string]: number;
+            };
+            /** Path */
+            path: string | null;
+            /**
+             * Status
+             * @description File status; stdlib or external for packages.
+             */
+            status: string | null;
+        };
+        /** PackageOut */
+        PackageOut: {
+            /** Edges */
+            edges: number;
+            /** Name */
+            name: string;
+            /**
+             * Resolution
+             * @description stdlib or external.
+             */
+            resolution: string;
         };
         /** PasswordChangeIn */
         PasswordChangeIn: {
@@ -742,6 +1308,35 @@ export interface components {
              */
             status: "ready" | "not_ready";
         };
+        /** ReferenceOut */
+        ReferenceOut: {
+            /** Col */
+            col: number;
+            /**
+             * Confidence
+             * @description name_match, import_match or unresolved.
+             */
+            confidence: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description call, base_class or decorator.
+             */
+            kind: string;
+            /** Line */
+            line: number;
+            /**
+             * Name
+             * @description The name as written in the source.
+             */
+            name: string;
+            /** @description The other end, when it was matched. */
+            symbol: components["schemas"]["SymbolRefOut"] | null;
+        };
         /**
          * Role
          * @enum {string}
@@ -810,6 +1405,12 @@ export interface components {
              */
             password: string;
         };
+        /** SnapshotDetailOut */
+        SnapshotDetailOut: {
+            snapshot: components["schemas"]["SnapshotOut"];
+            /** @description Null until the analysis has succeeded. */
+            summary: components["schemas"]["SummaryOut"] | null;
+        };
         /** SnapshotOut */
         SnapshotOut: {
             /**
@@ -852,6 +1453,228 @@ export interface components {
              * Format: uuid
              */
             upload_id: string;
+        };
+        /** SnapshotPageOut */
+        SnapshotPageOut: {
+            /** Items */
+            items: components["schemas"]["SnapshotOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Diagnostics */
+            diagnostics: components["schemas"]["DiagnosticCountOut"][];
+            /** External Packages */
+            external_packages: components["schemas"]["PackageOut"][];
+            /**
+             * Hotspots
+             * @description By total complexity * log2(2 + lines of code); approximate.
+             */
+            hotspots: components["schemas"]["FileRankOut"][];
+            /**
+             * Largest
+             * @description By lines of code.
+             */
+            largest: components["schemas"]["FileRankOut"][];
+            /**
+             * Most Complex
+             * @description By the highest function complexity (approximate).
+             */
+            most_complex: components["schemas"]["FileRankOut"][];
+            /**
+             * Most Depended On
+             * @description By fan-in (files importing it).
+             */
+            most_depended_on: components["schemas"]["FileRankOut"][];
+        };
+        /** SymbolDetailOut */
+        SymbolDetailOut: {
+            /** Children */
+            children: components["schemas"]["SymbolOut"][];
+            /** Children Truncated */
+            children_truncated: boolean;
+            file: components["schemas"]["FileRefOut"];
+            parent: components["schemas"]["SymbolOut"] | null;
+            /**
+             * References Are Approximate
+             * @default true
+             * @constant
+             */
+            references_are_approximate: true;
+            /**
+             * References In
+             * @description What refers to this symbol.
+             */
+            references_in: components["schemas"]["ReferenceOut"][];
+            /** References In Total */
+            references_in_total: number;
+            /**
+             * References Out
+             * @description What this symbol refers to.
+             */
+            references_out: components["schemas"]["ReferenceOut"][];
+            /** References Out Truncated */
+            references_out_truncated: boolean;
+            symbol: components["schemas"]["SymbolOut"];
+        };
+        /** SymbolFileOut */
+        SymbolFileOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string | null;
+            /** Path */
+            path: string;
+        };
+        /** SymbolHitOut */
+        SymbolHitOut: {
+            /** Complexity */
+            complexity: number | null;
+            /** Complexity Is Approximate */
+            complexity_is_approximate: boolean;
+            /** Doc Excerpt */
+            doc_excerpt: string | null;
+            /**
+             * End Col
+             * @description Columns are 1-based characters; the end is exclusive.
+             */
+            end_col: number;
+            /** End Line */
+            end_line: number;
+            file: components["schemas"]["SymbolFileOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Exported */
+            is_exported: boolean;
+            /** Kind */
+            kind: string;
+            /**
+             * Match
+             * @description exact, prefix, substring, qualified or fuzzy; all without a query.
+             */
+            match: string;
+            /** Max Nesting */
+            max_nesting: number | null;
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Qualified Name */
+            qualified_name: string;
+            /** Signature */
+            signature: string | null;
+            /** Start Col */
+            start_col: number;
+            /** Start Line */
+            start_line: number;
+        };
+        /** SymbolOut */
+        SymbolOut: {
+            /** Complexity */
+            complexity: number | null;
+            /** Complexity Is Approximate */
+            complexity_is_approximate: boolean;
+            /** Doc Excerpt */
+            doc_excerpt: string | null;
+            /**
+             * End Col
+             * @description Columns are 1-based characters; the end is exclusive.
+             */
+            end_col: number;
+            /** End Line */
+            end_line: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Exported */
+            is_exported: boolean;
+            /** Kind */
+            kind: string;
+            /** Max Nesting */
+            max_nesting: number | null;
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Qualified Name */
+            qualified_name: string;
+            /** Signature */
+            signature: string | null;
+            /** Start Col */
+            start_col: number;
+            /** Start Line */
+            start_line: number;
+        };
+        /** SymbolPageOut */
+        SymbolPageOut: {
+            /** Items */
+            items: components["schemas"]["SymbolHitOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** SymbolRefOut */
+        SymbolRefOut: {
+            file: components["schemas"]["FileRefOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Qualified Name */
+            qualified_name: string;
+        };
+        /** SymbolUseOut */
+        SymbolUseOut: {
+            /** Confidence */
+            confidence: string;
+            /** Kind */
+            kind: string;
+            /** Line */
+            line: number;
+            symbol: components["schemas"]["SymbolRefOut"];
+        };
+        /** TreeEntryOut */
+        TreeEntryOut: {
+            directory: components["schemas"]["DirectoryOut"] | null;
+            file: components["schemas"]["FileOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "directory" | "file";
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+        };
+        /** TreeOut */
+        TreeOut: {
+            directory: components["schemas"]["DirectoryOut"];
+            /**
+             * Entries
+             * @description Folders first, then files, each by name.
+             */
+            entries: components["schemas"]["TreeEntryOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** UploadAcceptedOut */
         UploadAcceptedOut: {
@@ -2612,6 +3435,59 @@ export interface operations {
             };
         };
     };
+    list_snapshots_api_v1_orgs__workspace_id__projects__project_id__snapshots_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotPageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_uploads_api_v1_orgs__workspace_id__projects__project_id__uploads_get: {
         parameters: {
             query?: never;
@@ -2756,6 +3632,587 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_snapshot_api_v1_orgs__workspace_id__snapshots__snapshot_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_diagnostics_api_v1_orgs__workspace_id__snapshots__snapshot_id__diagnostics_get: {
+        parameters: {
+            query?: {
+                severity?: ("error" | "warning" | "info") | null;
+                code?: string | null;
+                file?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                snapshot_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagnosticPageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_file_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+                file_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_file_content_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__content_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+                file_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_graph_api_v1_orgs__workspace_id__snapshots__snapshot_id__graph_get: {
+        parameters: {
+            query?: {
+                level?: "directory" | "file";
+                focus?: string | null;
+                depth?: number | null;
+                include_external?: boolean;
+                max_nodes?: number;
+            };
+            header?: never;
+            path: {
+                snapshot_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_impact_api_v1_orgs__workspace_id__snapshots__snapshot_id__impact_get: {
+        parameters: {
+            query?: {
+                file?: string[] | null;
+                symbol?: string | null;
+                depth?: number | null;
+            };
+            header?: never;
+            path: {
+                snapshot_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    search_symbols_api_v1_orgs__workspace_id__snapshots__snapshot_id__symbols_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                kind?: ("class" | "function" | "method" | "variable" | "constant" | "interface" | "type_alias" | "enum" | "namespace")[] | null;
+                language?: string | null;
+                path_prefix?: string | null;
+                file?: string | null;
+                exported?: boolean | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                snapshot_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymbolPageOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_symbol_api_v1_orgs__workspace_id__snapshots__snapshot_id__symbols__symbol_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+                symbol_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymbolDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_tree_api_v1_orgs__workspace_id__snapshots__snapshot_id__tree_get: {
+        parameters: {
+            query?: {
+                path?: string;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                snapshot_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

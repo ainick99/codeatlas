@@ -15,13 +15,25 @@ from codeatlas.identity.models import (
 from codeatlas.ingestion.models import SourceUpload
 from codeatlas.jobs.models import Job
 from codeatlas.projects.models import Project
-from codeatlas.snapshots.models import AnalysisSnapshot
+from codeatlas.snapshots.models import (
+    AnalysisSnapshot,
+    Blob,
+    DependencyEdge,
+    Diagnostic,
+    SnapshotDirectory,
+    SnapshotFile,
+    Symbol,
+    SymbolReference,
+)
 from codeatlas.tenancy.models import Membership, Organization
 
 __all__ = [
     "AnalysisSnapshot",
     "AuditEvent",
     "Base",
+    "Blob",
+    "DependencyEdge",
+    "Diagnostic",
     "EmailOutbox",
     "EmailVerificationToken",
     "Job",
@@ -32,7 +44,11 @@ __all__ = [
     "RateLimitBucket",
     "SecurityEvent",
     "SignInFailure",
+    "SnapshotDirectory",
+    "SnapshotFile",
     "SourceUpload",
+    "Symbol",
+    "SymbolReference",
     "User",
     "UserSession",
 ]
