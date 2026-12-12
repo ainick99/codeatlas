@@ -1,42 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
-import { apiClient } from "@/lib/api/client";
+import { apiClient, call } from "@/lib/api/client";
 
-type Status = { state: "checking" } | { state: "ok"; version: string } | { state: "error" };
-
+/** A compact service-status line: proves the web app, edge proxy and API are wired together. */
 export function ApiStatus() {
-  const [status, setStatus] = useState<Status>({ state: "checking" });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    apiClient
-      .GET("/api/healthz", { signal: controller.signal })
-      .then(({ data }) => {
-        setStatus(data ? { state: "ok", version: data.version } : { state: "error" });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setStatus({ state: "error" });
-        }
-      });
-    return () => controller.abort();
-  }, []);
-
+  const health = useQuery({
+    queryKey: ["healthz"],
+    queryFn: () => call(apiClient.GET("/api/healthz")),
+    retry: false,
+  });
   return (
-    <section
-      aria-labelledby="api-status-heading"
-      className="rounded-lg border border-slate-200 p-4 dark:border-slate-800"
-    >
-      <h2 id="api-status-heading" className="text-sm font-semibold">
-        API connection
-      </h2>
-      <p role="status" className="mt-1 text-sm text-slate-700 dark:text-slate-300">
-        {status.state === "checking" && "Checking the API…"}
-        {status.state === "ok" && `API reachable (version ${status.version}).`}
-        {status.state === "error" && "API unreachable. Is the backend running?"}
-      </p>
-    </section>
+    <p role="status" className="flex items-center gap-2 text-sm">
+      <span
+        aria-hidden
+        className={
+          "size-2 rounded-full " +
+          (health.isSuccess ? "bg-emerald-500" : health.isError ? "bg-red-500" : "bg-slate-400")
+        }
+      />
+      {health.isPending && "Checking the API…"}
+      {health.isSuccess && `API reachable (version ${health.data.version}).`}
+      {health.isError && "API unreachable. Is the backend running?"}
+    </p>
   );
 }

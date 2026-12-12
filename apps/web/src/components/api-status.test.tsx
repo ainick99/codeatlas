@@ -1,43 +1,36 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+
+import { renderWithQueries, stubApi } from "@/test-utils";
 
 import { ApiStatus } from "./api-status";
 
-const { GET } = vi.hoisted(() => ({ GET: vi.fn() }));
-vi.mock("@/lib/api/client", () => ({ apiClient: { GET } }));
-
 describe("ApiStatus", () => {
-  it("starts in a checking state", () => {
-    GET.mockReturnValue(new Promise(() => {}));
+  it("shows the API version when the API answers", async () => {
+    stubApi((url) =>
+      url.pathname === "/api/healthz" ? { body: { status: "ok", version: "0.1.0" } } : undefined,
+    );
 
-    render(<ApiStatus />);
+    renderWithQueries(<ApiStatus />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Checking the API");
-  });
-
-  it("shows the API version when the API answers", async () => {
-    GET.mockResolvedValue({ data: { status: "ok", version: "0.1.0" }, error: undefined });
-
-    render(<ApiStatus />);
-
     expect(await screen.findByText("API reachable (version 0.1.0).")).toBeInTheDocument();
-    expect(GET).toHaveBeenCalledWith(
-      "/api/healthz",
-      expect.objectContaining({ signal: expect.anything() }),
-    );
   });
 
-  it("shows an error when the request fails", async () => {
-    GET.mockRejectedValue(new TypeError("Failed to fetch"));
+  it("shows an error when the API answers with an error", async () => {
+    stubApi(() => ({
+      status: 500,
+      body: { code: "internal_error", title: "Internal Server Error", status: 500 },
+    }));
 
-    render(<ApiStatus />);
+    renderWithQueries(<ApiStatus />);
 
     expect(await screen.findByText(/API unreachable/)).toBeInTheDocument();
   });
 
-  it("shows an error when the API returns an error response", async () => {
-    GET.mockResolvedValue({ data: undefined, error: { code: "internal_error" } });
+  it("shows an error when the network fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 
-    render(<ApiStatus />);
+    renderWithQueries(<ApiStatus />);
 
     expect(await screen.findByText(/API unreachable/)).toBeInTheDocument();
   });

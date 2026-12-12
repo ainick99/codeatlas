@@ -165,7 +165,10 @@ them the tests are skipped, except in CI (`CI` set), where they fail instead.
 
 The end-to-end tests drive a real browser against the stack through Caddy: the session cookie,
 CSRF protection, a cross-site request (from `http://127.0.0.1:8090`, which is another site than
-`localhost`), and password reset and email verification through the worker and Mailpit's API.
+`localhost`), password reset and email verification through the worker and Mailpit's API, the
+primary journey through the interface (sign up, create a project, upload, explore every analysis
+view) with axe-core accessibility checks in light and dark mode and at phone width, and the
+Content Security Policy and repository-content XSS checks.
 They need the stack (`pnpm infra:up`); Playwright starts the web dev server itself when nothing
 answers on port 3000, and reuses one you already run. Each run creates uniquely named accounts in
 the local database.
@@ -188,6 +191,7 @@ pnpm --filter @codeatlas/web exec playwright install chromium
 |---|---|
 | `An Application Control policy has blocked this file` | Windows Smart App Control blocks unsigned executables and DLLs, including uv's console-script launchers and some compiled Python extensions. Use the documented commands (Python tools run as `python -m …` or in containers). |
 | `Bind for 127.0.0.1:… failed: port is already allocated` | Another program uses that port. Change the port variable in `.env` and run `pnpm infra:up` again. |
+| An upload stays at "Waiting for a worker" | The worker isn't running or runs old code: `docker compose … ps`, then restart the `worker` service after changing backend code. |
 | The page says "API unreachable" | Check `docker compose … ps` (the API must be healthy) and that you opened port 8090 (the edge), not 3000. |
 | `Cannot connect to the Docker daemon` | Start Docker Desktop. |
 | `pnpm infra:up` fails with `set CODEATLAS_DB_OWNER_PASSWORD in .env` (or another variable) | `.env` predates Milestone 3: copy `.env.example` to `.env` again. |

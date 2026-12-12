@@ -3,8 +3,8 @@
 Turn an unfamiliar repository into an explorable, searchable map, built from static evidence and
 never by running the code.
 
-> **Status: Milestone 4 of 15 — projects, secure ZIP ingestion and the job queue (API only).**
-> There is no product UI yet. Parsing, the dependency graph and the dashboard arrive in later
+> **Status: Milestone 7 of 15 — the product interface on the real API.** Upload a ZIP and explore
+> it in the browser. Generated documentation, GitHub import, billing and deployment arrive in later
 > milestones. Progress, decisions and verification evidence are tracked in
 > [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md).
 
@@ -19,9 +19,9 @@ Details: [product requirements](docs/product/PRD.md).
 
 ## What exists today
 
-| Area | Implemented so far (Milestones 2–4) |
+| Area | Implemented so far (Milestones 2–7) |
 |---|---|
-| Web app | Next.js 16 app with a foundation page that checks API connectivity through the same origin; the sign-in and dashboard UI arrive in Milestone 7 |
+| Web app | Next.js 16 product interface on the real API: landing page, sign-up, sign-in and account recovery; workspace switcher; projects; ZIP upload with checks, progress and analysis status; per-analysis overview, keyboard-navigable file tree and source view, symbol search and detail, interactive dependency graph with an accessible list view, change impact and diagnostics; loading, empty, error and permission states; a nonce-based Content Security Policy |
 | API | FastAPI with health and readiness checks, request IDs, problem+json errors, security headers, structured logs; accounts (sign-up, sign-in, sessions, password change, reset and email verification), workspaces, members and roles; projects, ZIP uploads and jobs; snapshot exploration (file tree, module and symbol detail, source view, symbol search, dependency graph and change impact) ([endpoints](docs/api/README.md)) |
 | Security | Argon2id passwords with a NIST-style policy, server-side sessions in `HttpOnly` cookies, CSRF tokens plus Fetch Metadata checks, rate limits in PostgreSQL, security and audit events, tenant isolation enforced by the API and by forced row-level security, least-privilege database roles |
 | Database | PostgreSQL 18 with Alembic migrations, applied by a one-off `migrate` container |
@@ -67,7 +67,10 @@ pnpm infra:up
 pnpm dev:web
 ```
 
-Then open <http://localhost:8090>. The page should report "API reachable".
+Then open <http://localhost:8090>: the footer should report "API reachable". Create an account,
+create a project and upload a repository as a ZIP archive; when the analysis finishes, choose
+"Explore the results". Account emails (verification, password reset) arrive in Mailpit at
+<http://localhost:8025>.
 
 ## Common commands
 

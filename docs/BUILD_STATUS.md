@@ -5,14 +5,15 @@
 > end of every milestone and before any long pause or context reset.
 
 **Last updated:** 2026-12-12
-**Current state:** Milestone 6 (Prompt 6 — search, graph model and impact analysis foundations)
-complete, verified and **approved by the owner on 2026-12-12** (all decisions in §5 accepted,
-commit approved); committed locally. Milestone 7 (frontend product experience) is next, after the
+**Current state:** Milestone 7 (Prompt 7 — frontend product experience) complete, verified and
+**approved by the owner on 2026-12-12** (all decisions in §5 accepted, commit approved); committed
+locally. Milestone 8 (deterministic documentation and the optional AI layer) is next, after the
 owner's go-ahead.
 **Product features implemented:** accounts, sessions, account recovery, workspaces, members and
 roles, projects, secure ZIP uploads, background analysis of Python and JavaScript/TypeScript, and
 snapshot exploration (tree, module and symbol detail, source view, symbol search, dependency graph,
-change impact), as an API ([endpoints](api/README.md)); no product UI yet (Milestone 7).
+change impact), as an API ([endpoints](api/README.md)) and in the browser: a product interface for
+all of it, connected to the real API.
 
 ---
 
@@ -20,9 +21,9 @@ change impact), as an API ([endpoints](api/README.md)); no product UI yet (Miles
 
 | Item | State |
 |---|---|
-| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4), `d5ede18` (Milestone 5) and the Milestone 6 commit; nothing pushed; no remote |
-| Product and architecture docs | PRD, system design, data model, threat model, 17 ADRs (all accepted) |
-| Web app (`apps/web`) | Next.js 16.5.1 foundation page, health route, typed API client (now covering auth, account and workspace endpoints), unit tests, 7 E2E tests |
+| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4), `d5ede18` (Milestone 5) and `bbb89b7` (Milestone 6) and the Milestone 7 commit; nothing pushed; no remote |
+| Product and architecture docs | PRD, system design, data model, threat model, 19 ADRs (all accepted) |
+| Web app (`apps/web`) | Next.js 16.5.1 product interface: landing page; sign-up, sign-in, password reset and email verification; workspace switcher; projects; ZIP upload with checks and progress; analysis status and history; per-analysis overview, file tree and source view, symbol search and detail, dependency graph (Cytoscape.js) with a list view, change impact, diagnostics. Nonce-based CSP, typed API client with TanStack Query hooks, 25 unit and component tests, 13 E2E tests |
 | Backend (`apps/backend`) | FastAPI app (health, readiness incl. migration check, request IDs, problem+json documented in OpenAPI, security headers, structured logs); `identity` (Argon2id passwords and policy, server-side sessions, CSRF tokens, rate limits and progressive delays, reset and verification tokens, email outbox, security events); `tenancy` (workspaces, memberships, role matrix); `audit` (append-only events); Alembic migration `0001` with forced row-level security, a last-owner trigger and least-privilege grants; worker delivering the email outbox |
 | Analysis library (`analysis`) | `codeatlas-analysis` 0.2.0: archive reader, language-neutral model, Python (`ast`) and JavaScript/TypeScript (tree-sitter 0.27.0; grammars 0.25.0 and 0.23.2) adapters, resolvers, pipeline, results schema version 2, sandbox entry point ([ANALYSIS](architecture/ANALYSIS.md)) |
 | Infrastructure (`infra/`) | Backend Dockerfile, Compose stack (PostgreSQL 18.7, one-off `migrate`, Mailpit, Caddy, API, worker, tools), Caddyfile |
@@ -84,6 +85,8 @@ change impact), as an API ([endpoints](api/README.md)); no product UI yet (Miles
 | R25 | Docker Desktop stopped during the Milestone 5 session (no processes left; cause unknown) | Restarted; the stack came back healthy with its data. Docker's disk image is still on C: |
 | R26 | If the worker stores a content blob and its transaction then fails, the file stays in storage without a row (an orphan), since storage and database can't commit together | Accepted: contents are deduplicated, so the next analysis of the same file reuses the key; a sweep of orphaned blobs comes with the retention jobs (Milestone 11) |
 | R27 | The Python suite grew to about 7 minutes (538 tests), mostly real sandbox runs in the snapshot and isolation tests | Accepted for now; the isolation fixture only analyzes for snapshot routes. Revisit with CI timings in Milestone 12 |
+| R28 | The Next.js dev server compiles each route on its first request, so the first E2E run against a cold dev server can outlast Playwright's 5-second expectations (seen once, on the sign-in redirect) | Accepted: reruns pass; CI runs E2E against the production build, which was also run locally (§6) |
+| R29 | The Content Security Policy still allows inline styles (`style-src 'unsafe-inline'`): React `style` attributes, Next.js and Cytoscape.js set them | Accepted for now (§5); scripts are nonce-only. Revisit with the security review (Milestone 11) |
 | R21 | Migration `0001` was revised before its first commit, so a database built from an earlier draft no longer matches it | **Resolved locally:** the dev database was recreated. Rule added to DATA_MODEL §9: committed migrations are never edited |
 
 ## 4. Execution plan (gated milestones)
@@ -97,12 +100,48 @@ change impact), as an API ([endpoints](api/README.md)); no product UI yet (Miles
 | 4 | 4 | Projects, secure ZIP ingestion, PostgreSQL job queue | Adversarial-archive, queue, isolation tests | Done (approved and committed 2026-12-11) |
 | 5 | 5 | Analysis model, sandbox, Python then JS/TS adapters | Golden-file tests incl. malformed sources | Done (approved and committed 2026-12-12) |
 | 6 | 6 | Snapshot persistence; tree, search, graph, summary APIs; impact v1 | Graph correctness, pagination, isolation | Done (approved and committed 2026-12-12) |
-| 7 | 7 | Product UI on real APIs | Component and E2E tests | Pending |
+| 7 | 7 | Product UI on real APIs | Component and E2E tests | Done (approved and committed 2026-12-12) |
 | 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Pending |
 | — | — | Stability gate: ZIP-based product works end to end | E2E journey green | — |
 | 9–15 | 9–15 | GitHub, teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Approved by the owner on 2026-12-12 (Milestone 7)
+
+The owner approved all recommendations and the commit.
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | [ADR-0018](architecture/decisions/0018-native-html-components.md): build the interface on native HTML elements (`<dialog>`, `<select>`, a WAI-ARIA tree) and a few components of our own, instead of shadcn/ui on Radix UI or Base UI as ADR-0004 expected | Accepted |
+| 2 | [ADR-0019](architecture/decisions/0019-graph-layered-layout.md): the layered graph view uses Cytoscape.js's built-in `breadthfirst` instead of ELK (`cytoscape-elk` 2.4.0 pins elkjs 0.9; elkjs unpacks to 8.2 MB) | Accepted; revisit with real repositories in Milestone 12 |
+| 3 | Content Security Policy: scripts only with a per-response nonce and `'strict-dynamic'`; `object-src`, `base-uri` and `frame-ancestors` `'none'`; styles still allow `'unsafe-inline'` (R29); the development server alone adds `'unsafe-eval'` and `ws:` for fast refresh. Nonces make every page dynamically rendered | Accepted |
+| 4 | New dependencies, all pinned exactly: `@tanstack/react-query` 5.108.7, `lucide-react` 1.90.0, `cytoscape` 3.35.1, `cytoscape-fcose` 2.2.0 (all named in ADR-0004 or ADR-0013); development only: `@axe-core/playwright` 4.14.1, `@testing-library/user-event` 14.6.15, `@types/cytoscape-fcose` 2.2.5 | Accepted |
+| 5 | Commit Milestone 7 | Committed locally; not pushed |
+
+### Implementation choices made in Milestone 7 (within accepted ADRs)
+
+- The web app holds no secrets and makes no authorization decisions: route guards only redirect
+  (a 401 sends the visitor to sign-in with a checked `next` path; only same-site paths are
+  followed), and the API enforces every permission. Read-only roles see the reason a control is
+  missing instead of a failing button.
+- The CSRF token comes from `GET /auth/session`; client middleware attaches it to unsafe requests.
+- Password-reset and verification tokens are read from the link's URL fragment, which browsers
+  don't send to servers or put in referrers; verification needs a click, so link scanners can't
+  use it up.
+- Uploads go through `XMLHttpRequest` for progress events, with an `Idempotency-Key` per chosen
+  file; the browser checks the extension, size (50 MiB) and ZIP signature first, and the server
+  checks everything again.
+- Analysis progress: the job is polled with backoff until it ends; the project page polls every 3
+  seconds while its latest analysis is pending (there is no endpoint listing a project's jobs).
+- Every figure on screen comes from the API; there are no development fixtures in the interface.
+  Overview figures use KPI tiles and meter lists in one hue (indigo), checked with the dataviz
+  palette validator in light and dark mode.
+- The graph library loads only on the graph page; diagrams draw without animation so a layout
+  finishes in one step; folders are compound nodes at file level; the list view and the diagram
+  share one selection and the URL keeps level, focus and depth.
+- The API client looks up `fetch` on every request rather than capturing it once, so tests and
+  instrumentation can replace it.
 
 ### Approved by the owner on 2026-12-12 (Milestone 6)
 
@@ -266,6 +305,59 @@ Milestone 1 threat model and is unchanged.
 | Docker disk location or C: space | Approved in Milestone 4; still to be done (owner's clicks, see above) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
+
+### Milestone 7 — Frontend product experience (2026-12-12)
+
+**Built (`apps/web`):** landing page (what the product does, how, and what it won't do);
+sign-up, sign-in, forgot and reset password, email verification; an app shell with a session
+guard, workspace switcher, verification banner and sign-out; the projects list with a create
+dialog; the project page with the latest analysis (KPI tiles, files by language), ZIP upload
+(drag and drop or a file picker; extension, size and signature checked before sending; upload
+progress; job progress with retry and cancel), analysis history and activity; the analysis
+explorer: overview (figures, import resolution, file statuses, hotspots, largest and most
+depended-on files, external packages, diagnostics, analyzer versions), files (lazy ARIA tree with
+keyboard navigation, source view with line links, imports, importers, symbols and diagnostics per
+file), symbols (debounced ranked search with filters and match labels, detail with members and
+references), graph (Cytoscape.js loaded on demand; folder or file level, two layouts, focus and
+depth, external packages, find, keyboard shortcuts, caveats, legend, and a synchronized list
+view), impact (file picker, depth, dependents with distances and evidence paths, completeness)
+and diagnostics (severity filter, paging); loading, empty, error, not-found and permission states
+throughout; a nonce-based Content Security Policy (`src/proxy.ts`). Docs: ADR-0018 and ADR-0019
+(proposed), THREAT_MODEL (T-AUTH-2, T-WEB-1, T-WEB-2, T-WEB-3), README, LOCAL_DEVELOPMENT.
+
+**Verification performed (real results, final state):**
+
+| Check | Command | Result |
+|---|---|---|
+| One entry point | `pnpm check` | Exit code 0 (before the lucide-react pin change; `pnpm check:web` rerun after it: pass) |
+| Python | `pnpm lint:py`, `pnpm test:py` | Ruff and mypy clean (129 files); import contracts 2 kept; **538 passed** (no backend changes) |
+| Web static checks and build | `pnpm check:web` | Prettier, ESLint (0 warnings), TypeScript pass; production build succeeds (all pages dynamic, for the nonce) |
+| Unit and component tests | `vitest run` | **25 passed** (was 4): archive checks, open-redirect guard, line ranges, older summaries, error messages, meter list, error and permission states, API status, file-tree keyboard model, graph element mapping and list view |
+| End to end, dev server | `playwright test`, Edge | **13 passed** (was 9) |
+| End to end, production build | `CI=1 playwright test` (`next start`), Edge | **13 passed**; CSP has no `'unsafe-eval'` |
+| Primary journey | `journey.spec.ts` | Sign up through the form, create a project in the dialog, a non-ZIP refused before upload, ZIP uploaded and analyzed, then overview, tree by keyboard, source, symbol search and references, graph diagram and list, impact (2 dependents) |
+| Accessibility | axe-core, WCAG 2 A/AA | No serious or critical violations on 17 page states, including all six explorer views, the project and workspace pages on a 375-pixel screen in dark mode |
+| Responsive layout | `journey.spec.ts` | Nothing wider than a 375-pixel screen on eight pages (wide tables and code scroll in their own boxes) |
+| CSP (T-WEB-1) | `web-security.spec.ts` | Nonce on every script, a new nonce per response, `'strict-dynamic'`, `object-src`, `base-uri`, `frame-ancestors` `'none'` |
+| Hostile repository content (T-WEB-1, T-WEB-3) | `web-security.spec.ts` | File names, folder names, source, docstrings and import paths carrying `<script>`, `<img onerror>` and `<svg onload>` shown as text on eight views; no script ran, no dialog opened |
+| Manual browser walkthrough | Browser pane on <http://localhost:8090> | All screens on a real analyzed upload; graph layouts, selection sync and canvas taps; no console errors |
+| Secrets | gitleaks 8.30.1 `dir` | No leaks found |
+| Supply chain | `pnpm install --frozen-lockfile` | Lockfile passes pnpm's policies (every version at least a day old; no exceptions) |
+| Docs | Link check | 152 relative links and anchors resolve |
+
+**Defects found and fixed during the milestone:** graph nodes piled at the origin and broke after
+a selection (layouts now run without animation, randomized and fitted); Enter in the new-project
+dialog closed it (focus now goes to the first field); tree items had no accessible names; the
+header overflowed phone screens; dark-mode primary buttons had 4.4:1 contrast (now indigo-400,
+above 4.5:1); the API client captured `fetch` once, so tests couldn't replace it; the project
+page's breadcrumb named the workspace while the explorer's said "Projects"; "1 files"-style
+plurals. A release-age exception for `lucide-react` 1.91.0 (published the same day) was added
+during the milestone and then removed by pinning 1.90.0.
+
+**Not run or not verified:** GitHub Actions (no remote); E2E with Playwright's bundled Chromium,
+Firefox or WebKit (Edge only); screen-reader testing with NVDA or VoiceOver (axe and keyboard tests
+only); the graph on snapshots near the PRD §9 limits (Milestone 12); visual review of every state
+in light mode on a phone (checked by tests, not by eye).
 
 ### Milestone 6 — Search, graph model and impact analysis foundations (2026-12-12)
 
@@ -514,9 +606,8 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 ## 7. Next actions
 
-1. Owner: give the go-ahead for Milestone 7.
+1. Owner: give the go-ahead for Milestone 8.
 2. Owner: move Docker's disk image to D: (§5) when convenient; update Node to 26 LTS; choose a
    license before anything is published.
-3. Claude, Milestone 7 (after the go-ahead): the frontend product experience: sign-in, workspaces and
-   projects, uploads with job progress, the overview dashboard, file tree and source view, symbol
-   search and detail, the interactive graph with an accessible list view, and impact.
+3. Claude, Milestone 8 (after the go-ahead): deterministic documentation generated from the
+   evidence, then the optional AI layer behind its provider interface, off by default (ADR-0014).

@@ -20,17 +20,24 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
+    "@tanstack/react-query": "5.108.7",
+    "cytoscape": "3.35.1",
+    "cytoscape-fcose": "2.2.0",
+    "lucide-react": "1.90.0",
     "next": "16.5.1",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/cytoscape-fcose": "2.2.5",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

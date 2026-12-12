@@ -1,6 +1,7 @@
 # ADR-0013: Graph visualization
 
-- **Status:** Accepted — approved by the owner on 2026-12-11
+- **Status:** Accepted — approved by the owner on 2026-12-11. The layered layout is amended by
+  [ADR-0019](0019-graph-layered-layout.md) (accepted 2026-12-12).
 - **Date:** 2026-12-11
 
 ## Context

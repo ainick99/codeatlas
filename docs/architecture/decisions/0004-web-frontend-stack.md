@@ -1,6 +1,7 @@
 # ADR-0004: Web frontend stack
 
-- **Status:** Accepted — approved by the owner on 2026-12-11
+- **Status:** Accepted — approved by the owner on 2026-12-11. The components row is amended by
+  [ADR-0018](0018-native-html-components.md) (accepted 2026-12-12).
 - **Date:** 2026-12-11
 
 ## Context
