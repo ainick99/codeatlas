@@ -1,6 +1,7 @@
 {
   "name": "codeatlas-cloud-studio",
   "private": true,
+  "license": "MIT",
   "description": "CodeAtlas Cloud Studio monorepo. The web app lives in apps/web; the Python backend and analysis library are a uv workspace (see pyproject.toml).",
   "packageManager": "pnpm@12.25.1",
   "engines": {

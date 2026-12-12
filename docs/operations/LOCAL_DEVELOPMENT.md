@@ -10,7 +10,7 @@ will be the first check once the repository is pushed.
 |---|---|---|
 | Git | 2.53 | The repository enforces LF line endings through `.gitattributes` |
 | Docker Desktop (or Docker Engine) | 29.10 with Compose v5.8 | Runs PostgreSQL, Mailpit, Caddy, the API, the worker and the Python tests |
-| Node.js | 24.14 (24+ supported; 26 LTS used in CI) | Updating to the latest LTS is recommended for security fixes |
+| Node.js | 26.15 LTS (24+ supported; 26 LTS used in CI) | Keep to the latest LTS release for security fixes (`winget upgrade OpenJS.NodeJS.LTS`) |
 | pnpm | 12.25 | The version is pinned in `package.json` (`packageManager`) |
 | uv | 0.13.12 | Installs the native Python tools (Ruff, mypy) |
 | Python | 3.14 | Found or installed by uv; containers use 3.14.11 |

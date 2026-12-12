@@ -3,6 +3,7 @@ name = "codeatlas-analysis"
 version = "0.2.0"
 description = "CodeAtlas static analysis library: language-neutral model, parser adapters and the sandbox entry point."
 requires-python = ">=3.14,<3.15"
+license = "MIT"
 # Parsers for JavaScript and TypeScript (ADR-0011). Python uses the standard library's ast.
 # Grammar versions change parse trees, so they're pinned to minor versions and recorded with
 # every snapshot; upgrading them is a deliberate analyzer-version change.

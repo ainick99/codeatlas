@@ -110,4 +110,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Not chosen yet. Until a license is added, no rights are granted to use, copy or modify this code.
+[MIT](LICENSE) © 2026 Nirjal Prajapati.

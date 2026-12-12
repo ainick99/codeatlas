@@ -6,6 +6,7 @@ name = "codeatlas-workspace"
 version = "0.0.0"
 description = "Workspace root for the CodeAtlas Cloud Studio Python packages (not published)."
 requires-python = ">=3.14,<3.15"
+license = "MIT"
 dependencies = ["codeatlas-backend", "codeatlas-analysis"]
 
 [dependency-groups]

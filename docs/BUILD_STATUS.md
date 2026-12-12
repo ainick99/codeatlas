@@ -52,7 +52,7 @@ all of it, connected to the real API.
 | Tool | Installed | Notes |
 |---|---|---|
 | Git | 2.53.0.windows.2 | Repo-local `core.autocrlf = false`; `.gitattributes` enforces LF |
-| Node.js | **24.14.0** | Still lacks 6 security releases; Node 26 LTS is the CI target |
+| Node.js | **26.15.0** LTS | Installed 2026-12-12 with winget (`OpenJS.NodeJS.LTS`, replacing 24.14.0); signed by the OpenJS Foundation; matches `.node-version` and CI |
 | pnpm | 12.25.1 | Pinned via `packageManager`; store on `D:\.pnpm-store\v11` |
 | Python (native) | 3.14.2 | Used only for Ruff and mypy (Smart App Control) |
 | Python (containers) | 3.14.11 | `python:3.14.11-slim` base image |
@@ -65,7 +65,7 @@ all of it, connected to the real API.
 |---|---|---|
 | R1 | Docker engine not running | **Resolved:** Docker Desktop started in Milestone 2 |
 | R2 | Little free space on C:, where Docker's data lives | Open. Milestone 2 added about 1.3 GB of images (backend 667 MB, PostgreSQL 449 MB, actionlint 102 MB, Caddy 92 MB, gitleaks 77 MB, Mailpit 63 MB). Moving Docker's disk image to D: remains recommended |
-| R3 | Node 24.14.0 lacks security releases | Open; owner action (update to Node 26 LTS) |
+| R3 | Node 24.14.0 lacks security releases | **Resolved 2026-12-12:** Node 26.15.0 LTS (latest, a security release) installed; `pnpm check:web` and all 13 E2E tests pass on it |
 | R4 | Native Python 3.14.2 behind 3.14.11 | Mitigated: services and tests run on 3.14.11 in containers |
 | R5 | Windows long paths | Mitigated: repo-local `core.longpaths = true`; no long-path errors seen |
 | R6 | `core.autocrlf = true` | **Resolved:** `.gitattributes` (LF) plus repo-local `core.autocrlf = false`; all 102 files to be committed are LF |
@@ -75,7 +75,7 @@ all of it, connected to the real API.
 | R13 | ESLint 10 vs. plugin peer ranges | **Resolved:** ESLint 10.16 lints cleanly; `pnpm install` reports the documented peer warning |
 | **R15** | **Smart App Control blocks uv's console-script launchers, SQLAlchemy's compiled extension, psycopg's binary driver and grimp** | **Mitigated:** Python services and tools run in Linux containers ([ADR-0016](architecture/decisions/0016-backend-in-containers-for-development.md)); Ruff and mypy run natively through `python -m` |
 | R16 | Starting Docker Desktop also started other local projects' containers (postiz, temporal, supoclip), which occupy ports 8000 and 8080 and use memory | Mitigated: CodeAtlas uses ports 8090/8100/5433 (configurable). Those containers were left untouched |
-| R17 | jsdom 31 needs Node.js 24.15+ on the 24.x line; local Node is 24.14.0 | Mitigated: component tests use happy-dom (supports Node ≥ 20) |
+| R17 | jsdom 31 needs Node.js 24.15+ on the 24.x line; local Node was 24.14.0 | Mitigated: component tests use happy-dom (supports Node ≥ 20); local Node is now 26.15.0 |
 | R18 | Next.js sends anonymous telemetry by default | CI disables it; opt-out documented. Local builds in this milestone ran with telemetry enabled |
 | R19 | A container run hung for about 3 hours while the machine slept (Docker's VM was suspended), then finished normally | Observed in Milestone 3 during migration autogeneration; no data affected. Long runs are watched and rerun if needed |
 | R20 | FastAPI 0.167 keeps included routers unflattened in `app.routes` | **Resolved:** the isolation meta-test reads workspace routes from the OpenAPI document |
@@ -106,6 +106,12 @@ all of it, connected to the real API.
 | 9–15 | 9–15 | GitHub, teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Decided by the owner on 2026-12-12 (between Milestones 7 and 8)
+
+- **License: MIT**, copyright 2026 Nirjal Prajapati: [`LICENSE`](../LICENSE) at the root, and
+  `license = "MIT"` in every `package.json` and `pyproject.toml`.
+- **Node.js 26 LTS** installed locally (R3).
 
 ### Approved by the owner on 2026-12-12 (Milestone 7)
 
@@ -300,8 +306,6 @@ Milestone 1 threat model and is unchanged.
 
 | Decision | Needed by | Recommendation |
 |---|---|---|
-| License: MIT, Apache-2.0, or all rights reserved | Before publishing | MIT, for a public portfolio repository |
-| Node runtime update | Soon (security) | Node 26 LTS |
 | Docker disk location or C: space | Approved in Milestone 4; still to be done (owner's clicks, see above) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
@@ -607,7 +611,6 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 ## 7. Next actions
 
 1. Owner: give the go-ahead for Milestone 8.
-2. Owner: move Docker's disk image to D: (§5) when convenient; update Node to 26 LTS; choose a
-   license before anything is published.
+2. Owner: move Docker's disk image to D: (§5) when convenient.
 3. Claude, Milestone 8 (after the go-ahead): deterministic documentation generated from the
    evidence, then the optional AI layer behind its provider interface, off by default (ADR-0014).
