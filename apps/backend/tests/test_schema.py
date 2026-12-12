@@ -94,12 +94,15 @@ def test_the_migration_rolls_back_and_reapplies(test_database: Any) -> None:
 # Least privilege (DATA_MODEL §3.5). A new grant has to be added here on purpose.
 EXPECTED_GRANTS: dict[str, dict[str, set[str]]] = {
     APP_ROLE: {
+        "ai_requests": {"SELECT"},
+        "ai_settings": {"SELECT", "INSERT", "UPDATE"},
         "alembic_version": {"SELECT"},
         "analysis_snapshots": {"SELECT", "INSERT", "UPDATE"},
         "audit_events": {"SELECT", "INSERT"},
         "blobs": {"SELECT"},
         "dependency_edges": {"SELECT"},
         "diagnostics": {"SELECT"},
+        "documents": {"SELECT"},
         "email_outbox": {"SELECT", "INSERT"},
         "email_verification_tokens": {"SELECT", "UPDATE"},
         "jobs": {"SELECT", "INSERT", "UPDATE"},
@@ -119,12 +122,15 @@ EXPECTED_GRANTS: dict[str, dict[str, set[str]]] = {
         "users": {"SELECT", "INSERT", "UPDATE"},
     },
     WORKER_ROLE: {
+        "ai_requests": {"SELECT", "INSERT", "UPDATE"},
+        "ai_settings": {"SELECT"},
         "alembic_version": {"SELECT"},
         "analysis_snapshots": {"SELECT", "UPDATE"},
         "audit_events": {"SELECT", "INSERT"},
         "blobs": {"SELECT", "INSERT", "DELETE"},
         "dependency_edges": {"SELECT", "INSERT"},
         "diagnostics": {"SELECT", "INSERT"},
+        "documents": {"SELECT", "INSERT"},
         "email_outbox": {"SELECT", "UPDATE"},
         "email_verification_tokens": {"SELECT", "INSERT", "UPDATE"},
         "jobs": {"SELECT", "INSERT", "UPDATE"},

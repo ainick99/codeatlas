@@ -291,6 +291,27 @@ export interface paths {
         patch: operations["rename_workspace_api_v1_orgs__workspace_id__patch"];
         trace?: never;
     };
+    "/api/v1/orgs/{workspace_id}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ai Status */
+        get: operations["get_ai_status_api_v1_orgs__workspace_id__ai_get"];
+        /**
+         * Update Ai Settings
+         * @description Owners only. Enabling needs a configured provider and the current disclosure version.
+         */
+        put: operations["update_ai_settings_api_v1_orgs__workspace_id__ai_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{workspace_id}/audit-events": {
         parameters: {
             query?: never;
@@ -300,6 +321,44 @@ export interface paths {
         };
         /** Audit Events */
         get: operations["audit_events_api_v1_orgs__workspace_id__audit_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Document */
+        get: operations["get_document_api_v1_orgs__workspace_id__documents__document_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/documents/{document_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Document
+         * @description Download as Markdown (repository text escaped) or JSON (sorted keys). Same document,
+         *     same bytes.
+         */
+        get: operations["export_document_api_v1_orgs__workspace_id__documents__document_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -524,6 +583,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Documents
+         * @description The snapshot's documents: deterministic first, then AI explanations.
+         */
+        get: operations["list_documents_api_v1_orgs__workspace_id__snapshots__snapshot_id__documents_get"];
+        put?: never;
+        /**
+         * Request Document
+         * @description Generate the snapshot's deterministic documentation. Answers 200 with the document when it
+         *     already exists, 202 with the job otherwise; asking again while it runs returns the same job.
+         */
+        post: operations["request_document_api_v1_orgs__workspace_id__snapshots__snapshot_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/files/{file_id}": {
         parameters: {
             query?: never;
@@ -552,6 +636,27 @@ export interface paths {
         get: operations["get_file_content_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__content_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/files/{file_id}/explanations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Explanation
+         * @description Explain one parsed module with AI. 200 with the stored explanation when it exists, 202
+         *     with the job otherwise; 409 says why AI isn't available (the product works without it).
+         */
+        post: operations["request_explanation_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__explanations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -657,6 +762,61 @@ export interface components {
              * @constant
              */
             status: "accepted";
+        };
+        /** AiSettingsIn */
+        AiSettingsIn: {
+            /**
+             * Disclosure Version
+             * @description Required to enable: the version accepted.
+             */
+            disclosure_version?: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Monthly Token Budget
+             * @description Lower the deployment's monthly budget for this workspace.
+             */
+            monthly_token_budget?: number | null;
+        };
+        /** AiStatusOut */
+        AiStatusOut: {
+            /** Accepted Disclosure Version */
+            accepted_disclosure_version: string | null;
+            /**
+             * Available
+             * @description A member can ask for an explanation now.
+             */
+            available: boolean;
+            /**
+             * Can Manage
+             * @description The caller may turn AI on or off (owners).
+             */
+            can_manage: boolean;
+            disclosure: components["schemas"]["DisclosureOut"];
+            /**
+             * Enabled
+             * @description An owner turned AI on for this workspace.
+             */
+            enabled: boolean;
+            /** Model */
+            model: string | null;
+            /** Monthly Token Budget */
+            monthly_token_budget: number;
+            /**
+             * Provider
+             * @description disabled, mock or anthropic.
+             */
+            provider: string;
+            /**
+             * Tokens Used
+             * @description This calendar month (UTC), including reservations.
+             */
+            tokens_used: number;
+            /**
+             * Unavailable Reason
+             * @description ai_not_configured, ai_key_missing, ai_disabled or disclosure_outdated.
+             */
+            unavailable_reason: string | null;
         };
         /** CaveatOut */
         CaveatOut: {
@@ -765,6 +925,128 @@ export interface components {
             path: string;
             /** Symbol Count */
             symbol_count: number;
+        };
+        /** DisclosureOut */
+        DisclosureOut: {
+            /** Links */
+            links: components["schemas"]["LinkOut"][];
+            /** Not Sent */
+            not_sent: string[];
+            /** Provider */
+            provider: string;
+            /** Retention */
+            retention: string[];
+            /** Sent */
+            sent: string[];
+            /** Version */
+            version: string;
+        };
+        /** DocumentListOut */
+        DocumentListOut: {
+            /** Items */
+            items: components["schemas"]["DocumentSummaryOut"][];
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            /**
+             * Content
+             * @description Schema codeatlas.document.v1: title, label, intro and sections of typed blocks (paragraph, facts, table, list); cells are values or {path, line} locations.
+             */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Generator Version */
+            generator_version: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description deterministic, or ai_explanation (AI-generated, labeled).
+             */
+            kind: string;
+            /**
+             * Model
+             * @description Only for AI explanations.
+             */
+            model: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+            /**
+             * Subject File Id
+             * @description The module an AI explanation is about.
+             */
+            subject_file_id: string | null;
+            /** Title */
+            title: string;
+        };
+        /** DocumentRequestOut */
+        DocumentRequestOut: {
+            /** @description Set when it was already generated. */
+            document: components["schemas"]["DocumentSummaryOut"] | null;
+            /** @description Set when generation was queued or is running. */
+            job: components["schemas"]["JobOut"] | null;
+        };
+        /** DocumentSummaryOut */
+        DocumentSummaryOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Generator Version */
+            generator_version: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @description deterministic, or ai_explanation (AI-generated, labeled).
+             */
+            kind: string;
+            /**
+             * Model
+             * @description Only for AI explanations.
+             */
+            model: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+            /**
+             * Subject File Id
+             * @description The module an AI explanation is about.
+             */
+            subject_file_id: string | null;
+            /** Title */
+            title: string;
         };
         /** EdgeOut */
         EdgeOut: {
@@ -1128,6 +1410,13 @@ export interface components {
             code: number;
             /** Comment */
             comment: number;
+        };
+        /** LinkOut */
+        LinkOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
         };
         /** MemberOut */
         MemberOut: {
@@ -2649,6 +2938,126 @@ export interface operations {
             };
         };
     };
+    get_ai_status_api_v1_orgs__workspace_id__ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatusOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_ai_settings_api_v1_orgs__workspace_id__ai_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatusOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     audit_events_api_v1_orgs__workspace_id__audit_events_get: {
         parameters: {
             query?: {
@@ -2683,6 +3092,109 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_document_api_v1_orgs__workspace_id__documents__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    export_document_api_v1_orgs__workspace_id__documents__document_id__export_get: {
+        parameters: {
+            query?: {
+                format?: "md" | "json";
+            };
+            header?: never;
+            path: {
+                document_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document as a download. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/markdown": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3756,6 +4268,133 @@ export interface operations {
             };
         };
     };
+    list_documents_api_v1_orgs__workspace_id__snapshots__snapshot_id__documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentListOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    request_document_api_v1_orgs__workspace_id__snapshots__snapshot_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequestOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_file_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__get: {
         parameters: {
             query?: never;
@@ -3866,6 +4505,75 @@ export interface operations {
                 };
             };
             /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    request_explanation_api_v1_orgs__workspace_id__snapshots__snapshot_id__files__file_id__explanations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snapshot_id: string;
+                file_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRequestOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -352,7 +352,8 @@ workspace endpoints exist since Milestone 3 and are described in [docs/api](../a
 | Snapshots | `GET /orgs/{org}/projects/{project}/snapshots`, `GET /orgs/{org}/snapshots/{snap}` (summary and metrics) |
 | Exploration | `GET /orgs/{org}/snapshots/{snap}/tree?path=`, `.../files/{file}`, `.../files/{file}/content`, `.../symbols?q=&kind=&language=&path_prefix=&cursor=`, `.../symbols/{symbol}`, `.../diagnostics` |
 | Graph and impact | `GET .../snapshots/{snap}/graph?level=directory\|file&focus=&depth=&include_external=`, `GET .../snapshots/{snap}/impact?file=\|symbol=&depth=` |
-| Documents | `POST /orgs/{org}/snapshots/{snap}/documents`, `GET /orgs/{org}/documents/{doc}`, `GET /orgs/{org}/documents/{doc}/export?format=md\|json` |
+| Documents | `POST`/`GET /orgs/{org}/snapshots/{snap}/documents`, `GET /orgs/{org}/documents/{doc}`, `GET /orgs/{org}/documents/{doc}/export?format=md\|json` |
+| AI (optional) | `GET`/`PUT /orgs/{org}/ai`, `POST /orgs/{org}/snapshots/{snap}/files/{file}/explanations` |
 | Activity | `GET /orgs/{org}/projects/{project}/activity`, `GET /orgs/{org}/audit-events` |
 | Operations | `GET /api/healthz` (liveness), `GET /api/readyz` (database, migrations at head, storage) |
 
@@ -460,7 +461,11 @@ fixtures; the storage and API layers don't change.
   project summary, language breakdown, directory and module inventory, dependency overview, most
   connected and most complex modules, symbol index, diagnostics, and a known-limitations section
   generated from the snapshot's skipped files and unresolved imports. Same snapshot and generator
-  version give byte-identical Markdown.
+  version give byte-identical Markdown. Implemented in Milestone 8 (`codeatlas.documents`,
+  generator `doc.v1`): a `generate_document` job stores the content as typed blocks (paragraph,
+  facts, table, list), once per snapshot and generator version; the web app renders the blocks
+  directly (no Markdown-to-HTML step), and exports render Markdown with repository text escaped,
+  or JSON with sorted keys. A golden-file test pins the output.
 - **AI-assisted sections** (optional, [ADR-0014](decisions/0014-optional-ai-layer.md)): produced by
   `ai_explain` jobs from an evidence pack (selected symbols, signatures, imports and bounded code
   excerpts with IDs). The model must return structured output in which every claim lists evidence
@@ -578,7 +583,7 @@ flowchart LR
 | Temp disk full | `OSError` | Transient failure, retried later; logged for operators | Delayed result |
 | Duplicate submission | Idempotency key or content hash | Existing upload or job returned | The original upload |
 | Email delivery fails | SMTP error | Outbox retries with backoff, then marks failed and logs a security event | Can request again |
-| LLM error, timeout or refusal | SDK error, stop reason | AI job fails with `AI_PROVIDER_ERROR` or `AI_REFUSED`; nothing invented in its place | Explanation unavailable |
+| LLM error, timeout or refusal | SDK error, stop reason | AI job fails with a fixed code (`ai_provider_*`, `ai_timeout`, `ai_refused`, `ai_truncated`, `ai_answer_rejected`); transient ones retried once; nothing invented in its place | Explanation unavailable, with the reason |
 | Migrations not applied | Readiness check | API reports not ready | — |
 | Client clocks skewed | — | All leases and expiries use database time | — |
 

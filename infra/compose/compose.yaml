@@ -99,7 +99,8 @@ services:
     healthcheck:
       test: ["CMD", "python", "-m", "codeatlas.worker", "--check"]
       interval: 30s
-      timeout: 10s
+      # Generous for development: the source is read through the bind mount, slow on Windows.
+      timeout: 30s
       retries: 3
 
   # One-off Python tooling: `docker compose ... run --rm backend-tools <command>`.

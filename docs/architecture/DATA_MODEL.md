@@ -339,9 +339,9 @@ marks the snapshot ready.
 
 | Table | Key columns | Constraints and notes |
 |---|---|---|
-| `documents` | `id`, `organization_id`, `project_id`, `snapshot_id`, `kind` (`deterministic`, `ai_assisted`), `title`, `content_markdown` (size-capped), `generator_version`, `prompt_version`, `model`, `evidence` (jsonb list of cited evidence IDs), `created_by`, `created_at` | AI-assisted rows require `model` and `prompt_version` |
-| `ai_settings` | `organization_id` (PK), `enabled`, `enabled_by`, `enabled_at`, `disclosure_version`, `model`, `monthly_token_budget` | Changed only by owners; each change writes an audit event |
-| `ai_requests` | `id`, `organization_id`, `user_id`, `snapshot_id`, `purpose`, `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `status`, `latency_ms`, `created_at` | No prompt or response content; 90-day retention |
+| `documents` | `id`, `organization_id`, `project_id`, `snapshot_id`, `kind` (`deterministic`, `ai_explanation`), `title`, `subject_file_id` (the module an explanation is about), `content` (jsonb, at most 4 MiB: typed blocks; citations live inside AI content), `generator_version`, `prompt_version`, `model`, `created_by`, `created_at` | AI explanations require `model`, `prompt_version` and `subject_file_id`; deterministic rows have neither model nor prompt version; unique per snapshot and generator version (deterministic) and per snapshot, module, prompt version and model (AI). Written by the worker, read by the API (migration 0005) |
+| `ai_settings` | `organization_id` (PK), `enabled`, `disclosure_version`, `enabled_by`, `enabled_at`, `monthly_token_budget` (null: the deployment default; owners can only lower it), `updated_at` | Enabled only with a disclosure version; changed only by owners through the API; enabling and disabling write audit events. The model is a deployment setting, not a workspace one |
+| `ai_requests` | `id`, `organization_id`, `user_id`, `snapshot_id`, `job_id`, `purpose` (`explain_module`), `model` (the one that answered), `prompt_version`, `status` (`reserved`, `succeeded`, `refused`, `rejected`, `provider_error`, `truncated`), `reserved_tokens`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `claims_accepted`, `claims_rejected`, `error_code`, `latency_ms`, `created_at`, `finished_at` | No prompt, evidence or response content. A `reserved` row counts its reserved tokens against the month's budget until it is settled. Written by the worker; 90-day retention (Milestone 11) |
 
 ### 4.6 Audit and activity
 

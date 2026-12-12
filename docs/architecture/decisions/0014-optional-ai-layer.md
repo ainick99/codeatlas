@@ -1,6 +1,7 @@
 # ADR-0014: Optional, evidence-grounded AI layer
 
-- **Status:** Accepted — approved by the owner on 2026-12-11; implemented in Milestone 8
+- **Status:** Accepted — approved by the owner on 2026-12-11; implemented in Milestone 8 (see
+  Implementation below)
 - **Date:** 2026-12-11
 
 ## Context
@@ -53,6 +54,41 @@ what is sent; obvious secrets (keys, tokens, private-key blocks) are redacted fr
 is recorded as token counts and status only; prompts and responses are not logged. The provider's
 data-retention terms are checked and linked in the disclosure in Milestone 8.
 
+## Implementation (Milestone 8)
+
+As decided above, with these details (code: `apps/backend/src/codeatlas/ai`; privacy notes:
+[docs/privacy/AI.md](../../privacy/AI.md)):
+
+- **Contract.** `ExplanationProvider` has `count_tokens(request)` and `explain(request, pack) ->
+  ProviderResult` (answered, refused or truncated, with usage and the model that answered);
+  `validation.validate` turns the answer into a `GroundedAnswer`. Providers: disabled (default),
+  mock (development only; production refuses it) and Anthropic.
+- **Evidence IDs.** The model sees short local IDs (`M1`, `S3`, `I2`, `R1`, `D1`, `C1`); each
+  maps to a stable reference (`sym:<uuid>`, `code:<file uuid>#L3-9`) that is stored with the
+  answer. Short IDs are easier for the model to copy exactly.
+- **Validation.** A claim is kept only if it cites at least one ID, every ID is in the pack, and
+  every name it puts in backticks appears in the evidence it cites. Removed claims are counted,
+  never shown. An answer with no supported claim is stored as nothing.
+- **Request.** `client.beta.messages.create` with `output_config.format` (JSON schema from
+  `ModelAnswer`) and `effort` (`medium`, set explicitly), no tools, `max_tokens` 16,000 (thinking
+  included), a 120-second timeout and the SDK's 2 retries; the input is counted first with the
+  free `count_tokens` endpoint against a 30,000-token cap. `thinking` is left out: Claude Opus 5.5
+  thinks adaptively and rejects turning it off.
+- **Refusals.** `stop_reason == "refusal"` is checked before the content is read. The server-side
+  refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) is on by
+  default and can be turned off (`CODEATLAS_AI_REFUSAL_FALLBACK=false`); the model that answered is
+  recorded and shown. This is new since this ADR was accepted; the owner approved it on
+  2026-12-13.
+- **Budget.** The worker reserves input plus the output cap under a per-workspace advisory lock
+  before sending, then records actual usage; the API refuses requests when the reservation can't
+  fit. Owners can lower their workspace's budget below the deployment's.
+- **Leases.** The provider call runs in a thread while the job keeps renewing its lease, so a slow
+  call is never picked up and sent a second time by another worker.
+- **Caching.** An explanation is stored once per snapshot, module, prompt version and requested
+  model; asking again returns it.
+- **The SDK is imported only when the Anthropic provider is used**, so workers and APIs without AI
+  don't pay its start-up cost.
+
 ## Consequences
 
 - All MVP journeys work and are tested with AI disabled (PRD AC-15).
@@ -64,8 +100,18 @@ data-retention terms are checked and linked in the disclosure in Milestone 8.
 
 - Anthropic API guidance as of November 2026 (model table, structured outputs, citations
   compatibility, refusal stop reason, SDK timeout and retry defaults), from Anthropic's Claude API
-  skill reference; **re-verified against live documentation in Milestone 8 before any code is
-  written.**
-- PyPI, 2026-12-10: `anthropic` 2.20.0 (Python SDK).
-- Pricing listed for `claude-opus-5-5` at the time of writing: $4 per million input tokens and $20
-  per million output tokens; re-checked in Milestone 8.
+  skill reference.
+- **Re-verified on 2026-12-12, before the code was written,** against live documentation:
+  structured outputs (`output_config.format`, schema limits, refusals and `max_tokens` can break the
+  schema, only the schema is cached for 24 hours, a field asking for reasoning can be refused as
+  `reasoning_extraction`); token counting (free, an estimate, accepts `output_config`); API and
+  data retention (commercial policy deletes API inputs and outputs within 30 days; flagged content
+  up to 2 years; Opus 5.5 isn't a 30-day "Covered Model"); pricing (Opus 5.5 $4 / $20, Sonnet 5.5
+  $2 / $10, Haiku 5.5 $0.10 / $0.50 per million tokens).
+- PyPI: `anthropic` 2.20.0, uploaded 2026-12-10, requires Python 3.10+ and `httpx2`. Its types
+  confirm `fallbacks: Iterable[...] | Literal["default"]`, the `server-side-fallback-2026-07-01`
+  beta, and `output_config` on `count_tokens` (mypy strict checks every call).
+- Tests: the Anthropic provider runs against the real SDK over a mock HTTP transport (request body,
+  headers, refusal, truncation, invalid output and error mapping); the end-to-end flow runs with
+  the mock provider and a guard that fails the test on any connection to the provider. **No request
+  has been sent to the real API** (that costs money and needs the owner's key and approval).

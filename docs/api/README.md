@@ -41,7 +41,7 @@ and browsers authenticate with a cookie ([ADR-0009](../architecture/decisions/00
 Sessions expire after 72 hours without use or 14 days after sign-in, whichever comes first.
 Changing the password signs out every other session; resetting it signs out all of them.
 
-## Endpoints (Milestones 3 to 6)
+## Endpoints (Milestones 3 to 8)
 
 | Method and path | Purpose | Success |
 |---|---|---|
@@ -89,6 +89,13 @@ Changing the password signs out every other session; resetting it signs out all 
 | `GET …/snapshots/{snapshot_id}/diagnostics` | Diagnostics in analysis order (`severity`, `code`, `file`, `limit`, `cursor`) | `200 DiagnosticPageOut` |
 | `GET …/snapshots/{snapshot_id}/graph` | Dependency graph, `graph.v1` (`level`, `focus`, `depth`, `include_external`, `max_nodes`) | `200 GraphOut` |
 | `GET …/snapshots/{snapshot_id}/impact` | Files that depend on the given files or symbol, `impact.v1` (`file` repeated, `symbol`, `depth`) | `200 ImpactOut` |
+| `POST …/snapshots/{snapshot_id}/documents` | Generate the snapshot's deterministic documentation (members) | `202` with the job, or `200` with the document once it exists |
+| `GET …/snapshots/{snapshot_id}/documents` | The snapshot's documents: deterministic first, then AI explanations | `200 DocumentListOut` |
+| `GET …/documents/{document_id}` | A document with its content (`codeatlas.document.v1` blocks) | `200 DocumentOut` |
+| `GET …/documents/{document_id}/export` | Download as Markdown (`format=md`, repository text escaped) or JSON (`format=json`) | `200` attachment |
+| `GET …/ai` | Whether AI explanations are available here and why not, the disclosure, the budget and usage | `200 AiStatusOut` |
+| `PUT …/ai` | Turn AI explanations on (with the accepted `disclosure_version`) or off; optionally lower the monthly budget (owners) | `200 AiStatusOut` |
+| `POST …/snapshots/{snapshot_id}/files/{file_id}/explanations` | Explain one parsed module with AI (members) | `202` with the job, or `200` with the stored explanation |
 
 Request bodies reject unknown fields. The OpenAPI document lists the error statuses each route can
 return. A workspace the user doesn't belong to answers `404`, exactly like one that doesn't exist.
@@ -173,13 +180,27 @@ parser, grammar and Python versions that produced it. Snapshots from Milestone 4
 hold files, directories, bytes and skipped entries by reason. Symbols, edges and the file tree
 become queryable in Milestone 6.
 
+### Documentation and AI explanations
+
+- **Deterministic documents** are built only from the snapshot's facts, once per snapshot and
+  generator version (`doc.v1`); the same archive gives byte-identical exports. Content is typed
+  blocks (`paragraph`, `facts`, `table`, `list`, `claims`); locations are `{path, line}`.
+- **AI explanations** are optional and off unless the deployment has a provider and key **and** an
+  owner enabled them after accepting the current disclosure (`409` with `ai_not_configured`,
+  `ai_key_missing`, `ai_disabled` or `disclosure_outdated` otherwise). They run as `ai_explain` jobs;
+  each stored statement cites evidence, and every explanation is labeled AI-generated, including
+  in exports. `409 ai_budget_exhausted` when the month's budget can't fit another request,
+  `409 not_explainable` for files that weren't parsed. A failed job's `error_code` says why:
+  `ai_refused`, `ai_truncated`, `ai_answer_rejected`, `ai_invalid_output`, `ai_input_too_large`,
+  `ai_provider_*`, `ai_rate_limited`, `ai_timeout`. Privacy and cost: [docs/privacy/AI.md](../privacy/AI.md).
+
 ### Roles
 
 | Permission | Viewer | Member | Admin | Owner |
 |---|---|---|---|---|
 | See the workspace and its members | ✓ | ✓ | ✓ | ✓ |
 | Read projects, uploads, jobs and project activity | ✓ | ✓ | ✓ | ✓ |
-| Create and rename projects, upload, cancel and retry jobs | | ✓ | ✓ | ✓ |
+| Create and rename projects, upload, cancel and retry jobs, generate documents, ask for AI explanations | | ✓ | ✓ | ✓ |
 | Manage members, delete projects, read the audit log | | | ✓ | ✓ |
 | Rename the workspace, manage owners, manage AI settings | | | | ✓ |
 
@@ -200,7 +221,8 @@ Errors use RFC 9457 problem details (`application/problem+json`) with a stable `
 | 403 | `cross_site_request` | An unsafe request from another site |
 | 403 | `forbidden` | The user's role doesn't allow the action |
 | 404 | `not_found` | Unknown resource, or one the user can't see |
-| 409 | `email_taken`, `last_owner`, `project_exists`, `job_not_cancellable`, `job_not_retryable` | Conflicts with the current state |
+| 409 | `email_taken`, `last_owner`, `project_exists`, `job_not_cancellable`, `job_not_retryable`, `snapshot_not_ready`, `not_explainable` | Conflicts with the current state |
+| 409 | `ai_not_configured`, `ai_key_missing`, `ai_disabled`, `disclosure_outdated`, `ai_budget_exhausted` | AI explanations aren't available for this request; everything else keeps working |
 | 413 | `upload_too_large` | The upload is over 50 MiB (refused while it streams) |
 | 415 | `unsupported_media_type` | The upload isn't sent as `application/zip` |
 | 422 | `validation_error`, `weak_password`, `incorrect_password` | Invalid input; `weak_password` lists the policy problems, `incorrect_password` means the current password was wrong |

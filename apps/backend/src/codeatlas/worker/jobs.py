@@ -6,6 +6,8 @@ with their job's final transition in the same transaction as their results; the 
 failures, retries, deferrals and cancellations.
 """
 
+import logging
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,9 +15,18 @@ from dataclasses import dataclass
 from sqlalchemy import Engine, delete, exists, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from codeatlas.ai import service as ai
+from codeatlas.ai.contracts import ProviderError
+from codeatlas.ai.evidence import build_pack
+from codeatlas.ai.models import AiRequestStatus
+from codeatlas.ai.prompt import build_request
+from codeatlas.ai.providers import provider_for
+from codeatlas.ai.validation import validate
 from codeatlas.audit.service import record_event
 from codeatlas.core.config import Settings
+from codeatlas.core.errors import NotFoundError
 from codeatlas.db.session import RlsContext, set_rls_context
+from codeatlas.documents.service import generate_deterministic
 from codeatlas.ingestion.models import SourceUpload, UploadStatus
 from codeatlas.ingestion.service import archive_limits
 from codeatlas.jobs import queue
@@ -23,6 +34,7 @@ from codeatlas.jobs.models import Job, JobKind, JobStatus
 from codeatlas.projects.models import Project
 from codeatlas.snapshots.models import AnalysisSnapshot, Blob, SnapshotFile
 from codeatlas.snapshots.persist import lock_workspace_blobs, persist_snapshot, store_contents
+from codeatlas.snapshots.queries import EXPLORABLE
 from codeatlas.snapshots.service import AnalysisTarget, Outcome, settle_analysis
 from codeatlas.storage.blobs import BlobNotFoundError, BlobStore
 from codeatlas.storage.scratch import scratch_directory
@@ -36,6 +48,8 @@ from codeatlas_analysis.results import InvalidResultsError, parse_results
 from codeatlas_analysis.sandbox import CONTENTS_DIRECTORY
 
 PURGE_RETRY_SECONDS = 60
+
+logger = logging.getLogger(__name__)
 
 
 class PermanentJobError(Exception):
@@ -249,6 +263,184 @@ def expire_archive(ctx: JobContext) -> None:
         ctx.succeed(db)
 
 
+# ---------------------------------------------------------------- generate_document
+
+
+def _explorable_snapshot(db: Session, snapshot_id: uuid.UUID) -> AnalysisSnapshot:
+    snapshot = db.get(AnalysisSnapshot, snapshot_id)
+    if snapshot is None:
+        raise PermanentJobError("snapshot_missing", "The analysis no longer exists.")
+    if snapshot.status not in EXPLORABLE:
+        raise PermanentJobError("snapshot_not_ready", "The analysis has no results to document.")
+    return snapshot
+
+
+def generate_document(ctx: JobContext) -> None:
+    """Build a snapshot's deterministic document from its indexed facts (FR-DOC-1)."""
+    snapshot_id = _uuid(ctx.job.payload, "snapshot_id")
+    ctx.heartbeat("generating", 10)
+    with ctx.session() as db:
+        snapshot = _explorable_snapshot(db, snapshot_id)
+        job = db.get(Job, ctx.job.id)
+        generate_deterministic(db, snapshot, created_by=job.created_by if job else None)
+        ctx.succeed(db)
+
+
+# ---------------------------------------------------------------- ai_explain
+
+
+def ai_explain(ctx: JobContext) -> None:
+    """Explain one module from its evidence pack (ADR-0014). Nothing reaches the provider unless
+    AI is still available here and the request fits the budget; only checked, cited statements
+    are stored, labeled as AI-generated; usage is recorded as counts."""
+    snapshot_id = _uuid(ctx.job.payload, "snapshot_id")
+    file_id = _uuid(ctx.job.payload, "file_id")
+    settings = ctx.settings
+    provider = provider_for(settings)
+    requested = ai.requested_model(settings)
+    ctx.heartbeat("gathering evidence", 10)
+    with ctx.session() as db:
+        snapshot = _explorable_snapshot(db, snapshot_id)
+        try:
+            ai.check_available(db, snapshot.organization_id, settings)
+        except ai.ExplanationFailedError as exc:
+            raise PermanentJobError(exc.code, exc.message) from exc
+        if ai.stored_explanation(db, snapshot, file_id, requested) is not None:
+            ctx.succeed(db)
+            return
+        try:
+            pack = build_pack(db, ctx.blobs, snapshot, file_id)
+        except NotFoundError as exc:
+            raise PermanentJobError("file_missing", "The file is not in this analysis.") from exc
+        job = db.get(Job, ctx.job.id)
+        created_by = job.created_by if job else None
+    request = build_request(pack, max_output_tokens=settings.ai_max_output_tokens)
+    try:
+        input_tokens = provider.count_tokens(request)
+    except ProviderError as exc:
+        error = TransientJobError if exc.transient else PermanentJobError
+        raise error(exc.code, "The AI provider couldn't count the request.") from exc
+    if input_tokens > settings.ai_max_input_tokens:
+        raise PermanentJobError(
+            "ai_input_too_large", "The module's evidence is larger than the AI input limit."
+        )
+    with ctx.session() as db:
+        snapshot = _explorable_snapshot(db, snapshot_id)
+        try:
+            reservation = ai.reserve(
+                db,
+                snapshot,
+                settings,
+                provider,
+                input_tokens=input_tokens,
+                user_id=created_by,
+                job_id=ctx.job.id,
+            )
+        except ai.ExplanationFailedError as exc:
+            raise PermanentJobError(exc.code, exc.message) from exc
+
+    ctx.heartbeat("asking the model", 30)
+    started = time.monotonic()
+    try:
+        result = ai.call_provider(
+            provider,
+            request,
+            pack,
+            keep_alive=lambda: ctx.heartbeat("asking the model", 30),
+            interval=settings.job_heartbeat_seconds,
+        )
+    except ProviderError as exc:
+        with ctx.session() as db:
+            ai.settle(
+                db,
+                reservation,
+                AiRequestStatus.PROVIDER_ERROR,
+                error_code=exc.code,
+                latency_ms=ai.elapsed_ms(started),
+            )
+            db.commit()
+        error = TransientJobError if exc.transient else PermanentJobError
+        raise error(exc.code, "The AI provider failed.") from exc
+    except JobCancelledError:
+        with ctx.session() as db:
+            ai.settle(db, reservation, AiRequestStatus.PROVIDER_ERROR, error_code="cancelled")
+            db.commit()
+        raise
+    latency = ai.elapsed_ms(started)
+
+    ctx.heartbeat("checking the answer", 80)
+    failures = {
+        "refused": (AiRequestStatus.REFUSED, "ai_refused", "The model declined to explain it."),
+        "truncated": (
+            AiRequestStatus.TRUNCATED,
+            "ai_truncated",
+            "The answer was longer than the output limit.",
+        ),
+    }
+    with ctx.session() as db:
+        if result.outcome in failures:
+            status, code, message = failures[result.outcome]
+            ai.settle(db, reservation, status, result=result, error_code=code, latency_ms=latency)
+            db.commit()
+            raise PermanentJobError(code, message)
+        if result.answer is None:
+            ai.settle(
+                db,
+                reservation,
+                AiRequestStatus.REJECTED,
+                result=result,
+                error_code="ai_invalid_output",
+                latency_ms=latency,
+            )
+            db.commit()
+            raise PermanentJobError("ai_invalid_output", "The answer didn't match the format.")
+        grounded = validate(result.answer, pack)
+        if not grounded.accepted:
+            ai.settle(
+                db,
+                reservation,
+                AiRequestStatus.REJECTED,
+                result=result,
+                error_code="ai_answer_rejected",
+                grounded=grounded,
+                latency_ms=latency,
+            )
+            db.commit()
+            raise PermanentJobError(
+                "ai_answer_rejected", "No statement in the answer was backed by its evidence."
+            )
+        snapshot = _explorable_snapshot(db, snapshot_id)
+        found = db.get(SnapshotFile, file_id)
+        if found is None:
+            raise PermanentJobError("file_missing", "The file is not in this analysis.")
+        ai.store_explanation(
+            db,
+            snapshot,
+            found,
+            ai.explanation_content(pack, grounded, result, requested),
+            model=requested,
+            created_by=created_by,
+        )
+        ai.settle(
+            db,
+            reservation,
+            AiRequestStatus.SUCCEEDED,
+            result=result,
+            grounded=grounded,
+            latency_ms=latency,
+        )
+        logger.info(
+            "ai_explanation_stored",
+            extra={
+                "claims_accepted": len(grounded.accepted),
+                "claims_rejected": len(grounded.rejected),
+                "input_tokens": result.usage.input_tokens,
+                "output_tokens": result.usage.output_tokens,
+            },
+        )
+        ctx.succeed(db)
+
+
 # ---------------------------------------------------------------- purge_project
 
 
@@ -352,4 +544,6 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.ANALYZE_UPLOAD: Handler(analyze_upload, settle_analysis_failure),
     JobKind.EXPIRE_ARCHIVE: Handler(expire_archive),
     JobKind.PURGE_PROJECT: Handler(purge_project),
+    JobKind.GENERATE_DOCUMENT: Handler(generate_document),
+    JobKind.AI_EXPLAIN: Handler(ai_explain),
 }

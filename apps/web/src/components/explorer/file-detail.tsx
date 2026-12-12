@@ -1,5 +1,6 @@
 "use client";
 
+import { ExplainPanel } from "@/components/ai/explain-panel";
 import { Crosshair, Network } from "lucide-react";
 import Link from "next/link";
 
@@ -96,6 +97,13 @@ export function FileDetail({
           />
         )}
       </dl>
+
+      <ExplainPanel
+        path={path}
+        base={base}
+        fileId={file.id}
+        parsed={file.status === "analyzed" || file.status === "parse_error"}
+      />
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Card aria-label="Symbols in this file">

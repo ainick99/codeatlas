@@ -127,6 +127,26 @@ class Settings(BaseSettings):
     rate_limit_token_redemptions_per_ip: int = Field(default=20, ge=1)
     rate_limit_uploads_per_user: int = Field(default=20, ge=1)  # PRD §9
 
+    # Optional AI explanations (ADR-0014; PRD FR-AI-1 to 3). Off unless a provider is chosen and,
+    # for a real provider, its key is set; then each workspace owner opts in after a disclosure.
+    # "mock" answers deterministically from the evidence and sends nothing anywhere.
+    ai_provider: Literal["disabled", "mock", "anthropic"] = "disabled"
+    anthropic_api_key: SecretStr | None = None
+    ai_model: str = Field(default="claude-opus-5-5", min_length=1, max_length=100)
+    ai_effort: Literal["low", "medium", "high"] = "medium"
+    # Server-side refusal fallback: a declined request is retried on the model Anthropic
+    # recommends for the refusal category (the response names the model that answered).
+    ai_refusal_fallback: bool = True
+    ai_timeout_seconds: float = Field(default=120.0, ge=5, le=600)
+    ai_max_retries: int = Field(default=2, ge=0, le=5)  # the SDK's own retries; no loop of ours
+    ai_max_input_tokens: int = Field(default=30_000, ge=1_000, le=200_000)
+    # Thinking counts against max_tokens, so this is the cap on thinking plus the answer.
+    ai_max_output_tokens: int = Field(default=16_000, ge=1_000, le=64_000)
+    ai_monthly_token_budget: int = Field(default=1_000_000, ge=0, le=1_000_000_000)
+    ai_mock_behavior: Literal[
+        "grounded", "uncited", "unknown_evidence", "unsupported_name", "refuse", "truncate", "fail"
+    ] = "grounded"
+
     @field_validator("trusted_hosts", mode="before")
     @classmethod
     def _split_comma_separated_hosts(cls, value: object) -> object:
@@ -185,9 +205,24 @@ class Settings(BaseSettings):
             or self.password_hash_time_cost < OWASP_ARGON2_TIME_COST
         ):
             problems.append("password hashing parameters are below the OWASP minimum")
+        if self.ai_provider == "mock":
+            problems.append("ai_provider must not be mock")
         if problems:
             raise ValueError("unsafe production settings: " + "; ".join(problems))
         return self
+
+    @property
+    def ai_unavailable_reason(self) -> str | None:
+        """Why this deployment can't run AI explanations, or None when it can."""
+        if self.ai_provider == "disabled":
+            return "ai_not_configured"
+        if self.ai_provider == "anthropic" and (
+            self.anthropic_api_key is None
+            or not self.anthropic_api_key.get_secret_value().strip()
+            or PLACEHOLDER_MARKER in self.anthropic_api_key.get_secret_value()
+        ):
+            return "ai_key_missing"
+        return None
 
     @property
     def is_development(self) -> bool:

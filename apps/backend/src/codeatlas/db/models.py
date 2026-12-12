@@ -1,7 +1,9 @@
 """Imports every model so ``Base.metadata`` is complete (migrations, schema checks)."""
 
+from codeatlas.ai.models import AiRequest, AiSettings
 from codeatlas.audit.models import AuditEvent
 from codeatlas.db.base import Base
+from codeatlas.documents.models import Document
 from codeatlas.identity.models import (
     EmailOutbox,
     EmailVerificationToken,
@@ -28,12 +30,15 @@ from codeatlas.snapshots.models import (
 from codeatlas.tenancy.models import Membership, Organization
 
 __all__ = [
+    "AiRequest",
+    "AiSettings",
     "AnalysisSnapshot",
     "AuditEvent",
     "Base",
     "Blob",
     "DependencyEdge",
     "Diagnostic",
+    "Document",
     "EmailOutbox",
     "EmailVerificationToken",
     "Job",

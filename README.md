@@ -3,9 +3,9 @@
 Turn an unfamiliar repository into an explorable, searchable map, built from static evidence and
 never by running the code.
 
-> **Status: Milestone 7 of 15 — the product interface on the real API.** Upload a ZIP and explore
-> it in the browser. Generated documentation, GitHub import, billing and deployment arrive in later
-> milestones. Progress, decisions and verification evidence are tracked in
+> **Status: Milestone 8 of 15 — generated documentation and optional AI explanations.** Upload a
+> ZIP, explore it in the browser and generate documentation from the analysis. GitHub import,
+> teams and billing, and deployment arrive in later milestones. Progress, decisions and verification evidence are tracked in
 > [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md).
 
 ## What the product will do
@@ -19,14 +19,15 @@ Details: [product requirements](docs/product/PRD.md).
 
 ## What exists today
 
-| Area | Implemented so far (Milestones 2–7) |
+| Area | Implemented so far (Milestones 2–8) |
 |---|---|
-| Web app | Next.js 16 product interface on the real API: landing page, sign-up, sign-in and account recovery; workspace switcher; projects; ZIP upload with checks, progress and analysis status; per-analysis overview, keyboard-navigable file tree and source view, symbol search and detail, interactive dependency graph with an accessible list view, change impact and diagnostics; loading, empty, error and permission states; a nonce-based Content Security Policy |
+| Web app | Next.js 16 product interface on the real API: landing page, sign-up, sign-in and account recovery; workspace switcher; projects; ZIP upload with checks, progress and analysis status; per-analysis overview, keyboard-navigable file tree and source view, symbol search and detail, interactive dependency graph with an accessible list view, change impact and diagnostics; generated documentation with Markdown and JSON export; optional AI explanations behind a disclosure; loading, empty, error and permission states; a nonce-based Content Security Policy |
 | API | FastAPI with health and readiness checks, request IDs, problem+json errors, security headers, structured logs; accounts (sign-up, sign-in, sessions, password change, reset and email verification), workspaces, members and roles; projects, ZIP uploads and jobs; snapshot exploration (file tree, module and symbol detail, source view, symbol search, dependency graph and change impact) ([endpoints](docs/api/README.md)) |
 | Security | Argon2id passwords with a NIST-style policy, server-side sessions in `HttpOnly` cookies, CSRF tokens plus Fetch Metadata checks, rate limits in PostgreSQL, security and audit events, tenant isolation enforced by the API and by forced row-level security, least-privilege database roles |
 | Database | PostgreSQL 18 with Alembic migrations, applied by a one-off `migrate` container |
 | Projects and ingestion | Projects, ZIP uploads streamed under a size limit with idempotent retries, two lines of archive checks against traversal, bombs, links, lying headers and malformed archives, archive retention and purges |
-| Worker | A PostgreSQL job queue with leases, retries, cancellation and per-workspace fairness; each analysis runs in a sandboxed child process; also sends account emails |
+| Worker | A PostgreSQL job queue with leases, retries, cancellation and per-workspace fairness; each analysis runs in a sandboxed child process; generates documentation and AI explanations; also sends account emails |
+| Documentation and AI | Deterministic documentation built only from indexed facts (golden-file tested, byte-identical for identical input). Optional AI explanations: off by default; a provider interface (disabled, mock, Anthropic Claude); owners opt in after a disclosure; every statement must cite indexed evidence or it is removed; token budgets; no prompts or code in logs ([privacy, cost and configuration](docs/privacy/AI.md)) |
 | Analysis library | Static analysis of Python (`ast`) and JavaScript/TypeScript (tree-sitter): symbols, imports resolved against the archive, approximate references, line counts and complexity, with documented limits ([analysis engine](docs/architecture/ANALYSIS.md)) |
 | Local stack | Docker Compose with PostgreSQL 18, Mailpit, Caddy edge proxy, API and worker |
 | Quality gates | Ruff, mypy (strict), pytest (including cross-tenant, role-matrix, session and schema tests), import-linter, Prettier, ESLint, TypeScript, Vitest, Playwright, secret scanning, dependency audits |

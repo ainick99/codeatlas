@@ -132,6 +132,15 @@ The local stack allows 100 sign-ups per IP address per hour instead of 10, becau
 the end-to-end tests create many accounts from one address. Set
 `CODEATLAS_RATE_LIMIT_SIGNUP_PER_IP` in `.env` to change it.
 
+### Optional AI explanations
+
+Off by default (`CODEATLAS_AI_PROVIDER=disabled`): the product works fully without them. To try
+the flow without any network requests or cost, set `CODEATLAS_AI_PROVIDER=mock` in `.env` and
+restart the API and the worker; then, as a workspace owner, open the workspace's Settings, accept
+the disclosure and turn AI explanations on, and use "Explain with AI" on a parsed file. A real
+provider needs a key that only the operator sets, and every request costs money: see
+[docs/privacy/AI.md](../privacy/AI.md) before you do.
+
 ## 4. Ports
 
 All host ports bind to 127.0.0.1 and can be changed in `.env`.

@@ -386,3 +386,104 @@ export function useImpact(path: SnapshotPath, fileId: string | null, depth: numb
     staleTime: Infinity,
   });
 }
+
+// ---------------------------------------------------------------- documents
+
+export type DocumentSummary = Schemas["DocumentSummaryOut"];
+export type DocumentDetail = Schemas["DocumentOut"];
+export type DocumentRequest = Schemas["DocumentRequestOut"];
+
+export function useDocuments(path: SnapshotPath) {
+  return useQuery({
+    queryKey: ["documents", path.workspace_id, path.snapshot_id],
+    queryFn: () =>
+      call(
+        apiClient.GET("/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/documents", {
+          params: { path },
+        }),
+      ),
+  });
+}
+
+export function useDocument(workspaceId: string, documentId: string | null) {
+  return useQuery({
+    queryKey: ["document", workspaceId, documentId],
+    enabled: documentId !== null,
+    queryFn: () =>
+      call(
+        apiClient.GET("/api/v1/orgs/{workspace_id}/documents/{document_id}", {
+          params: { path: { workspace_id: workspaceId, document_id: documentId ?? "" } },
+        }),
+      ),
+    staleTime: Infinity, // documents are written once
+  });
+}
+
+export function useRequestDocument(path: SnapshotPath) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      call(
+        apiClient.POST("/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/documents", {
+          params: { path },
+        }),
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: ["documents", path.workspace_id, path.snapshot_id],
+      }),
+  });
+}
+
+export function exportUrl(workspaceId: string, documentId: string, format: "md" | "json"): string {
+  return `/api/v1/orgs/${workspaceId}/documents/${documentId}/export?format=${format}`;
+}
+
+// ---------------------------------------------------------------- AI explanations (optional)
+
+export type AiStatus = Schemas["AiStatusOut"];
+
+export function useAiStatus(workspaceId: string) {
+  return useQuery({
+    queryKey: ["ai", workspaceId],
+    queryFn: () =>
+      call(
+        apiClient.GET("/api/v1/orgs/{workspace_id}/ai", {
+          params: { path: { workspace_id: workspaceId } },
+        }),
+      ),
+  });
+}
+
+export function useUpdateAi(workspaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["AiSettingsIn"]) =>
+      call(
+        apiClient.PUT("/api/v1/orgs/{workspace_id}/ai", {
+          params: { path: { workspace_id: workspaceId } },
+          body,
+        }),
+      ),
+    onSuccess: (status) => client.setQueryData(["ai", workspaceId], status),
+  });
+}
+
+export function useRequestExplanation(path: SnapshotPath, fileId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      call(
+        apiClient.POST(
+          "/api/v1/orgs/{workspace_id}/snapshots/{snapshot_id}/files/{file_id}/explanations",
+          { params: { path: { ...path, file_id: fileId } } },
+        ),
+      ),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["ai", path.workspace_id] });
+      void client.invalidateQueries({
+        queryKey: ["documents", path.workspace_id, path.snapshot_id],
+      });
+    },
+  });
+}

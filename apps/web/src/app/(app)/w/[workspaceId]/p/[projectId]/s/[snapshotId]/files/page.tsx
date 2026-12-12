@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useCallback } from "react";
 
 import { FileDetail } from "@/components/explorer/file-detail";
 import { FileTree } from "@/components/explorer/file-tree";
+import { ResolvePath } from "@/components/explorer/resolve-path";
 import { useExplorer } from "@/components/explorer/snapshot-context";
 import { parseLines } from "@/components/explorer/source-view";
 import { Card } from "@/components/ui/card";
@@ -16,13 +17,19 @@ function FilesView() {
   const params = useSearchParams();
   const { path, base } = useExplorer();
   const fileId = params.get("file");
+  const filePath = params.get("path");
   const lines = parseLines(params.get("lines"));
+  const lineParam = params.get("lines");
 
-  function show(file: string, range?: string) {
-    const query = new URLSearchParams({ file });
-    if (range) query.set("lines", range);
-    router.replace(`${pathname}?${query.toString()}`, { scroll: false });
-  }
+  const show = useCallback(
+    (file: string, range?: string | null) => {
+      const query = new URLSearchParams({ file });
+      if (range) query.set("lines", range);
+      router.replace(`${pathname}?${query.toString()}`, { scroll: false });
+    },
+    [pathname, router],
+  );
+  const resolved = useCallback((id: string) => show(id, lineParam), [show, lineParam]);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[18rem_1fr]">
@@ -30,7 +37,9 @@ function FilesView() {
         <FileTree path={path} selectedFile={fileId} onSelectFile={(entry) => show(entry.id)} />
       </Card>
       <div className="min-w-0">
-        {fileId ? (
+        {!fileId && filePath ? (
+          <ResolvePath path={path} filePath={filePath} onResolved={resolved} />
+        ) : fileId ? (
           <FileDetail
             key={fileId}
             path={path}

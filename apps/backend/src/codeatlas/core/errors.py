@@ -153,3 +153,43 @@ class SnapshotNotReadyError(ConflictError):
 class QueryTimeoutError(DomainError):
     code = "query_timeout"
     default_message = "The query took too long. Narrow it (a focus node, a lower depth) and retry."
+
+
+# ---------------------------------------------------------------- AI explanations (ADR-0014)
+
+
+class AiUnavailableError(ConflictError):
+    """AI can't run for this request; subclasses say why. Every one leaves the product usable."""
+
+    code = "ai_unavailable"
+    default_message = "AI explanations aren't available."
+
+
+class AiNotConfiguredError(AiUnavailableError):
+    code = "ai_not_configured"
+    default_message = "This deployment has no AI provider configured."
+
+
+class AiKeyMissingError(AiUnavailableError):
+    code = "ai_key_missing"
+    default_message = "The AI provider is selected but its API key isn't set on the server."
+
+
+class AiDisabledError(AiUnavailableError):
+    code = "ai_disabled"
+    default_message = "A workspace owner hasn't enabled AI explanations here."
+
+
+class DisclosureOutdatedError(AiUnavailableError):
+    code = "disclosure_outdated"
+    default_message = "The AI disclosure has changed; an owner has to review and accept it again."
+
+
+class AiBudgetExhaustedError(ConflictError):
+    code = "ai_budget_exhausted"
+    default_message = "This workspace has used its AI token budget for the month."
+
+
+class NotExplainableError(ConflictError):
+    code = "not_explainable"
+    default_message = "Only files that were parsed can be explained."

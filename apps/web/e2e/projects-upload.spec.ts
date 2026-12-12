@@ -24,6 +24,8 @@ async function newProject(page: Parameters<typeof signUp>[0], label: string) {
 }
 
 test("an uploaded repository is analyzed by the worker", async ({ page }) => {
+  // The worker runs one job at a time and other specs upload too: allow for its queue.
+  test.setTimeout(90_000);
   const { csrfToken, workspace, project } = await newProject(page, "ingest");
   const archive = storedZip({
     "repo/README.md": "# Demo\n",

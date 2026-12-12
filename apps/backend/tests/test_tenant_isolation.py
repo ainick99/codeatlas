@@ -31,12 +31,16 @@ TENANT_TABLES = (
     "dependency_edges",
     "symbol_references",
     "diagnostics",
+    "documents",
+    "ai_settings",
+    "ai_requests",
 )
 
 ORG = "/api/v1/orgs/{workspace_id}"
 PROJECT = ORG + "/projects/{project_id}"
 JOB = ORG + "/jobs/{job_id}"
 SNAPSHOT = ORG + "/snapshots/{snapshot_id}"
+DOCUMENT = ORG + "/documents/{document_id}"
 ZIP_BODY = "sample zip"  # replaced by the sample archive at run time
 
 # One valid request per workspace-scoped route, aimed at real rows of workspace A, so it would
@@ -72,6 +76,13 @@ REQUESTS: dict[tuple[str, str], dict[str, Any]] = {
     ("GET", SNAPSHOT + "/diagnostics"): {},
     ("GET", SNAPSHOT + "/graph"): {"params": {"level": "file"}},
     ("GET", SNAPSHOT + "/impact"): {"params": {"file": "{file_id}"}},
+    ("POST", SNAPSHOT + "/documents"): {},
+    ("GET", SNAPSHOT + "/documents"): {},
+    ("GET", DOCUMENT): {},
+    ("GET", DOCUMENT + "/export"): {"params": {"format": "md"}},
+    ("GET", ORG + "/ai"): {},
+    ("PUT", ORG + "/ai"): {"json": {"enabled": False}},
+    ("POST", SNAPSHOT + "/files/{file_id}/explanations"): {},
 }
 
 
@@ -82,6 +93,7 @@ class WorkspaceRows:
     snapshot_id: uuid.UUID
     file_id: uuid.UUID
     symbol_id: uuid.UUID
+    document_id: uuid.UUID
 
 
 UNANALYZED = uuid.UUID(int=0)  # stands in when the route under test needs no snapshot
@@ -90,7 +102,7 @@ UNANALYZED = uuid.UUID(int=0)  # stands in when the route under test needs no sn
 def _needs_snapshot(request: pytest.FixtureRequest) -> bool:
     callspec = getattr(request.node, "callspec", None)
     path = callspec.params.get("path") if callspec is not None else None
-    return path is None or "{snapshot_id}" in path
+    return path is None or "{snapshot_id}" in path or "{document_id}" in path
 
 
 @pytest.fixture
@@ -100,20 +112,27 @@ def rows_a(
     """In workspace A: an analyzed snapshot with a file and a symbol (only for tests that reach
     snapshot routes: analyzing takes a few seconds), then a project whose analysis job is still
     queued (created last, so the worker can't have picked it up)."""
-    snapshot_id = file_id = symbol_id = UNANALYZED
+    snapshot_id = file_id = symbol_id = document_id = UNANALYZED
     if _needs_snapshot(request):
-        snapshot_id, file_id, symbol_id = _analyzed_snapshot(tenants, sample_zip, make_worker)
+        snapshot_id, file_id, symbol_id, document_id = _analyzed_snapshot(
+            tenants, sample_zip, make_worker
+        )
     project_id = tenants.alice.create_project(tenants.workspace_a, "Secret project")
     accepted = tenants.alice.upload(tenants.workspace_a, project_id, sample_zip)
     assert accepted.status_code == 202, accepted.text
     return WorkspaceRows(
-        project_id, uuid.UUID(accepted.json()["job"]["id"]), snapshot_id, file_id, symbol_id
+        project_id,
+        uuid.UUID(accepted.json()["job"]["id"]),
+        snapshot_id,
+        file_id,
+        symbol_id,
+        document_id,
     )
 
 
 def _analyzed_snapshot(
     tenants: Any, sample_zip: bytes, make_worker: Any
-) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
+) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID]:
     analyzed = tenants.alice.create_project(tenants.workspace_a, "Analyzed project")
     done = tenants.alice.upload(tenants.workspace_a, analyzed, sample_zip)
     assert done.status_code == 202, done.text
@@ -124,7 +143,19 @@ def _analyzed_snapshot(
     snapshot_id = done.json()["snapshot_id"]
     base = f"/api/v1/orgs/{tenants.workspace_a}/snapshots/{snapshot_id}"
     (symbol,) = tenants.alice.get(base + "/symbols", params={"q": "add"}).json()["items"]
-    return uuid.UUID(snapshot_id), uuid.UUID(symbol["file"]["id"]), uuid.UUID(symbol["id"])
+    queued = tenants.alice.post(base + "/documents")
+    assert queued.status_code == 202, queued.text
+    job = worker.claim()
+    assert job is not None
+    assert worker.run_job(job) == "succeeded"
+    generated = tenants.alice.post(base + "/documents")
+    assert generated.status_code == 200, generated.text
+    return (
+        uuid.UUID(snapshot_id),
+        uuid.UUID(symbol["file"]["id"]),
+        uuid.UUID(symbol["id"]),
+        uuid.UUID(generated.json()["document"]["id"]),
+    )
 
 
 def request_for(
@@ -138,6 +169,7 @@ def request_for(
         "snapshot_id": rows.snapshot_id,
         "file_id": rows.file_id,
         "symbol_id": rows.symbol_id,
+        "document_id": rows.document_id,
     }
     url = path.format(**names)
     kwargs = dict(REQUESTS[(method, path)])

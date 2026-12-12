@@ -227,6 +227,9 @@ class ApiClient:
     def post(self, url: str, **kwargs: Any) -> httpx2.Response:
         return self.request("POST", url, **kwargs)
 
+    def put(self, url: str, **kwargs: Any) -> httpx2.Response:
+        return self.request("PUT", url, **kwargs)
+
     def patch(self, url: str, **kwargs: Any) -> httpx2.Response:
         return self.request("PATCH", url, **kwargs)
 
@@ -396,3 +399,80 @@ def make_worker(
         )
 
     return factory
+
+
+# ---------------------------------------------------------------- analyzed fixture repositories
+
+REPOSITORIES = (
+    Path(__file__).resolve().parents[3] / "analysis" / "tests" / "fixtures" / "repositories"
+)
+FIXED_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
+
+
+def deterministic_zip(files: dict[str, bytes]) -> bytes:
+    """A ZIP with fixed timestamps and order, so the same files give the same archive."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, date_time=FIXED_ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, files[name])
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def repository_zip() -> Callable[[str], bytes]:
+    """An analysis fixture repository (analysis/tests/fixtures/repositories/<name>) as a ZIP."""
+
+    def build(name: str) -> bytes:
+        root = REPOSITORIES / name
+        return deterministic_zip(
+            {
+                path.relative_to(root).as_posix(): path.read_bytes()
+                for path in root.rglob("*")
+                if path.is_file()
+            }
+        )
+
+    return build
+
+
+@dataclass(frozen=True)
+class AnalyzedSnapshot:
+    workspace: uuid.UUID
+    project: str
+    snapshot: str
+    client: ApiClient
+
+    @property
+    def base(self) -> str:
+        return f"/api/v1/orgs/{self.workspace}/snapshots/{self.snapshot}"
+
+    def get(self, suffix: str = "", **params: Any) -> Any:
+        response = self.client.get(self.base + suffix, params=params)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+
+@pytest.fixture
+def analyze_archive(tenants: Tenants, make_worker: Any) -> Callable[..., AnalyzedSnapshot]:
+    """Upload an archive to a new project in workspace A (or B for eve) and run its analysis."""
+
+    def run(content: bytes, name: str, *, owner: str = "alice") -> AnalyzedSnapshot:
+        client: ApiClient = getattr(tenants, owner)
+        workspace = tenants.workspace_a if owner == "alice" else tenants.workspace_b
+        project = client.create_project(workspace, name)
+        accepted = client.upload(workspace, project, content)
+        assert accepted.status_code == 202, accepted.text
+        worker = make_worker()
+        job = worker.claim()
+        assert job is not None
+        assert worker.run_job(job) == "succeeded"
+        return AnalyzedSnapshot(workspace, str(project), accepted.json()["snapshot_id"], client)
+
+    return run
+
+
+@pytest.fixture
+def make_zip() -> Callable[[dict[str, bytes]], bytes]:
+    return deterministic_zip

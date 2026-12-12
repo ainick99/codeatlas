@@ -1,12 +1,12 @@
 "use client";
 
-import { FolderGit2, Plus } from "lucide-react";
+import { FolderGit2, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState, ErrorState, LoadingState, PermissionNotice } from "@/components/ui/states";
 import { useProjects } from "@/lib/api/queries";
 import { formatDate, plural } from "@/lib/format";
@@ -35,12 +35,18 @@ export default function ProjectsPage() {
           </p>
           <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
         </div>
-        {writable && (
-          <Button onClick={() => setCreating(true)}>
-            <Plus aria-hidden className="size-4" />
-            New project
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink variant="secondary" href={`/w/${workspaceId}/settings`}>
+            <Settings aria-hidden className="size-4" />
+            Settings
+          </ButtonLink>
+          {writable && (
+            <Button onClick={() => setCreating(true)}>
+              <Plus aria-hidden className="size-4" />
+              New project
+            </Button>
+          )}
+        </div>
       </div>
 
       {workspace && !writable && (

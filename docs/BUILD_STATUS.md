@@ -5,15 +5,16 @@
 > end of every milestone and before any long pause or context reset.
 
 **Last updated:** 2026-12-12
-**Current state:** Milestone 7 (Prompt 7 — frontend product experience) complete, verified and
-**approved by the owner on 2026-12-12** (all decisions in §5 accepted, commit approved); committed
-locally. Milestone 8 (deterministic documentation and the optional AI layer) is next, after the
-owner's go-ahead.
+**Current state:** Milestone 8 (Prompt 8 — documentation generation and the optional AI layer)
+complete, verified and **approved by the owner on 2026-12-13** (all decisions in §5 accepted,
+commit approved); committed locally. The approved live check against the real Claude API waits for
+the owner's key (§5). Milestone 9 (GitHub integration) is next, after the owner's go-ahead.
 **Product features implemented:** accounts, sessions, account recovery, workspaces, members and
 roles, projects, secure ZIP uploads, background analysis of Python and JavaScript/TypeScript, and
 snapshot exploration (tree, module and symbol detail, source view, symbol search, dependency graph,
-change impact), as an API ([endpoints](api/README.md)) and in the browser: a product interface for
-all of it, connected to the real API.
+change impact), deterministic documentation with Markdown and JSON export, and optional AI
+explanations of modules (off by default; [privacy, cost and configuration](privacy/AI.md)), as an
+API ([endpoints](api/README.md)) and in the browser.
 
 ---
 
@@ -21,10 +22,10 @@ all of it, connected to the real API.
 
 | Item | State |
 |---|---|
-| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4), `d5ede18` (Milestone 5) and `bbb89b7` (Milestone 6) and the Milestone 7 commit; nothing pushed; no remote |
+| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4), `d5ede18` (Milestone 5) `bbb89b7` (Milestone 6), `33aed3f` (Milestone 7) and `4378fa7` (license, Node 26 notes); and the Milestone 8 commit; nothing pushed; no remote |
 | Product and architecture docs | PRD, system design, data model, threat model, 19 ADRs (all accepted) |
-| Web app (`apps/web`) | Next.js 16.5.1 product interface: landing page; sign-up, sign-in, password reset and email verification; workspace switcher; projects; ZIP upload with checks and progress; analysis status and history; per-analysis overview, file tree and source view, symbol search and detail, dependency graph (Cytoscape.js) with a list view, change impact, diagnostics. Nonce-based CSP, typed API client with TanStack Query hooks, 25 unit and component tests, 13 E2E tests |
-| Backend (`apps/backend`) | FastAPI app (health, readiness incl. migration check, request IDs, problem+json documented in OpenAPI, security headers, structured logs); `identity` (Argon2id passwords and policy, server-side sessions, CSRF tokens, rate limits and progressive delays, reset and verification tokens, email outbox, security events); `tenancy` (workspaces, memberships, role matrix); `audit` (append-only events); Alembic migration `0001` with forced row-level security, a last-owner trigger and least-privilege grants; worker delivering the email outbox |
+| Web app (`apps/web`) | Next.js 16.5.1 product interface: landing page; sign-up, sign-in, password reset and email verification; workspace switcher; projects; ZIP upload with checks and progress; analysis status and history; per-analysis overview, file tree and source view, symbol search and detail, dependency graph (Cytoscape.js) with a list view, change impact, diagnostics. Documentation tab (generate, read, export), "Explain with AI" with a disclosure dialog, workspace settings for AI. Nonce-based CSP, typed API client with TanStack Query hooks, 29 unit and component tests, 14 E2E tests |
+| Backend (`apps/backend`) | FastAPI app (health, readiness incl. migration check, request IDs, problem+json documented in OpenAPI, security headers, structured logs); `identity` (Argon2id passwords and policy, server-side sessions, CSRF tokens, rate limits and progressive delays, reset and verification tokens, email outbox, security events); `tenancy` (workspaces, memberships, role matrix); `audit` (append-only events); migrations `0001`–`0005` with forced row-level security and least-privilege grants; projects, ingestion, job queue and worker; snapshot persistence and exploration; `documents` (deterministic generator, exports) and `ai` (provider interface with disabled, mock and Anthropic providers, evidence packs, secret redaction, citation validation, budgets) |
 | Analysis library (`analysis`) | `codeatlas-analysis` 0.2.0: archive reader, language-neutral model, Python (`ast`) and JavaScript/TypeScript (tree-sitter 0.27.0; grammars 0.25.0 and 0.23.2) adapters, resolvers, pipeline, results schema version 2, sandbox entry point ([ANALYSIS](architecture/ANALYSIS.md)) |
 | Infrastructure (`infra/`) | Backend Dockerfile, Compose stack (PostgreSQL 18.7, one-off `migrate`, Mailpit, Caddy, API, worker, tools), Caddyfile |
 | Tooling | uv workspace and lockfile; pnpm workspace and lockfile; Ruff, mypy, pytest, import-linter, Prettier, ESLint, Vitest, Playwright, gitleaks config |
@@ -85,7 +86,9 @@ all of it, connected to the real API.
 | R25 | Docker Desktop stopped during the Milestone 5 session (no processes left; cause unknown) | Restarted; the stack came back healthy with its data. Docker's disk image is still on C: |
 | R26 | If the worker stores a content blob and its transaction then fails, the file stays in storage without a row (an orphan), since storage and database can't commit together | Accepted: contents are deduplicated, so the next analysis of the same file reuses the key; a sweep of orphaned blobs comes with the retention jobs (Milestone 11) |
 | R27 | The Python suite grew to about 7 minutes (538 tests), mostly real sandbox runs in the snapshot and isolation tests | Accepted for now; the isolation fixture only analyzes for snapshot routes. Revisit with CI timings in Milestone 12 |
-| R28 | The Next.js dev server compiles each route on its first request, so the first E2E run against a cold dev server can outlast Playwright's 5-second expectations (seen once, on the sign-in redirect) | Accepted: reruns pass; CI runs E2E against the production build, which was also run locally (§6) |
+| R28 | The Next.js dev server compiles each route on its first request, and `next build` (run by `pnpm check:web`) shares the `.next` folder, so a dev-server E2E run after a build recompiles every page and can outlast 5-second expectations | **Mitigated in Milestone 8:** local (non-CI) runs wait up to 15 seconds per assertion; CI keeps 5 seconds against the production build |
+| R30 | Python start-up inside the containers is slow because the source is read through the Windows bind mount: the worker's health check took about 12 seconds after Milestone 8 (limit 10) | **Mitigated:** `--check` imports only configuration and the database (about 8 seconds), the Anthropic SDK loads only when used, and the development health check allows 30 seconds |
+| R31 | The AI layer has not been run against the real Anthropic API: that costs money and needs the owner's key and approval | Open: the SDK request shape is tested over a mock transport and typed by mypy; a live check is approved and waits for the owner's key (§5) |
 | R29 | The Content Security Policy still allows inline styles (`style-src 'unsafe-inline'`): React `style` attributes, Next.js and Cytoscape.js set them | Accepted for now (§5); scripts are nonce-only. Revisit with the security review (Milestone 11) |
 | R21 | Migration `0001` was revised before its first commit, so a database built from an earlier draft no longer matches it | **Resolved locally:** the dev database was recreated. Rule added to DATA_MODEL §9: committed migrations are never edited |
 
@@ -101,11 +104,49 @@ all of it, connected to the real API.
 | 5 | 5 | Analysis model, sandbox, Python then JS/TS adapters | Golden-file tests incl. malformed sources | Done (approved and committed 2026-12-12) |
 | 6 | 6 | Snapshot persistence; tree, search, graph, summary APIs; impact v1 | Graph correctness, pagination, isolation | Done (approved and committed 2026-12-12) |
 | 7 | 7 | Product UI on real APIs | Component and E2E tests | Done (approved and committed 2026-12-12) |
-| 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Pending |
+| 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Done (approved and committed 2026-12-13) |
 | — | — | Stability gate: ZIP-based product works end to end | E2E journey green | — |
 | 9–15 | 9–15 | GitHub, teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Approved by the owner on 2026-12-13 (Milestone 8)
+
+The owner approved all recommendations and the commit.
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Server-side refusal fallback on by default (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`): if Claude declines, Anthropic retries on the model it recommends for that refusal category; the explanation names the model that answered. New since ADR-0014 was accepted; `CODEATLAS_AI_REFUSAL_FALLBACK=false` turns it off | Accepted |
+| 2 | AI defaults: Claude Opus 5.5 at effort `medium`; input capped at 30,000 tokens (counted before sending), output at 16,000 (thinking included); 1,000,000 tokens per workspace per month. Worst case about $0.44 per explanation, at most about $20 per workspace per month ([cost review](privacy/AI.md#cost)) | Accepted; Sonnet 5.5 only after comparing explanations on real modules |
+| 3 | New backend dependency: `anthropic` 2.20.0 (named in ADR-0014), with `jiter` 0.19.0, `docstring-parser` 0.18.0 and `sniffio` 1.3.1 | Accepted |
+| 4 | The model cites short local evidence IDs (`S3`, `C1`) that are mapped to stable references (`sym:<uuid>`) when stored, instead of sending the stable IDs themselves | Accepted |
+| 5 | Documents are stored and served as typed blocks that the web app renders directly; Markdown is only an export format (with repository text escaped), so no Markdown renderer is added to the web app (T-WEB-2) | Accepted |
+| 6 | A live check against the real Claude API: one or two explanations of the demo repository with your key, a few cents | Approved; waits for the owner to put a key in `.env` (steps in [privacy/AI.md](privacy/AI.md#getting-a-key-operator)); no key was set on 2026-12-13. Never paste it into the chat |
+| 7 | Commit Milestone 8 | Committed locally; not pushed |
+
+### Implementation choices made in Milestone 8 (within accepted ADRs)
+
+- Deterministic documentation (`doc.v1`) has seven sections built only from indexed facts:
+  summary, module inventory, dependency overview, size and complexity, symbol index, diagnostics
+  and known limitations (generated from skipped files, unresolved and dynamic imports, parse
+  errors, result limits and the analyzer versions). Lists are sorted and capped, and every cap
+  says how much was left out. It contains no timestamps or IDs, so the same archive gives
+  byte-identical Markdown and JSON.
+- Documents are generated once per snapshot and generator version, and explanations once per
+  snapshot, module, prompt version and requested model (unique indexes); asking again returns them.
+- Exports are downloads (`Content-Disposition: attachment`, `nosniff`) rendered from the stored
+  content; document locations link back to the file view by path.
+- AI availability is re-checked when the job runs, so turning AI off stops queued requests before
+  anything is sent. The worker keeps renewing the job's lease during the provider call.
+- The evidence JSON escapes `<` and `>` so repository text can't spell out the evidence block's
+  closing tag (found by a test while building it).
+- A claim that names something in backticks must find it in the evidence it cites: whole paths or
+  file names, or the last part of a dotted name as a whole word, never a bare file extension
+  (tightened after a test showed a path claim passing on its `.ts` extension).
+- The response-schema scan for sensitive field names now allows exactly two named fields that
+  count language-model tokens (`AiStatusOut.monthly_token_budget`, `AiStatusOut.tokens_used`).
+- Test secrets in the redaction tests are assembled at run time, so the secret scan stays clean
+  without an allowlist.
 
 ### Decided by the owner on 2026-12-12 (between Milestones 7 and 8)
 
@@ -309,6 +350,63 @@ Milestone 1 threat model and is unchanged.
 | Docker disk location or C: space | Approved in Milestone 4; still to be done (owner's clicks, see above) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
+
+### Milestone 8 — Documentation generation and the optional AI layer (2026-12-12 to 2026-12-13)
+
+**Built:** migration `0005` (`documents`, `ai_settings`, `ai_requests`, each with forced row-level
+security and least-privilege grants; two new job kinds); `codeatlas.documents`: the deterministic
+generator (`doc.v1`, seven sections from indexed facts only, known limitations included), content
+as typed blocks, Markdown export with repository text escaped and JSON export with sorted keys,
+`generate_document` jobs, four API routes; `codeatlas.ai`: provider-independent contracts,
+disabled, mock and Anthropic providers (official SDK, structured output, token counting before
+sending, output cap, timeout, SDK retries, refusals as outcomes, optional server-side refusal
+fallback, SDK loaded only when used), evidence packs (one module's facts and bounded code
+excerpts, secrets redacted), a versioned prompt that treats repository text as data, citation and
+name validation, owner opt-in after a versioned disclosure, per-workspace monthly budgets with
+worst-case reservations under a lock, usage records without content, `ai_explain` jobs that keep
+their lease alive during the provider call, three API routes. Web: a Docs tab (generate, read,
+export; locations link to files by path), "Explain with AI" on module pages with the disclosure
+before anything is sent, workspace Settings for owners. Docs: [privacy/AI.md](privacy/AI.md)
+(privacy, cost review, configuration, getting a key), ADR-0014 implementation and verification,
+THREAT_MODEL T-AI-1 to T-AI-5, DATA_MODEL, SYSTEM_DESIGN §11, API README, README,
+LOCAL_DEVELOPMENT, `.env.example` (AI disabled by default, key placeholder empty).
+
+**Verification performed (real results, final state):**
+
+| Check | Command | Result |
+|---|---|---|
+| One entry point | `pnpm check` | Exit code 0 |
+| Python formatting, lint, types | `ruff format --check`, `ruff check`, `python -m mypy` (strict) | Pass; no issues in 150 source files |
+| Module contracts | `lint-imports` (container) | 2 kept, 0 broken |
+| Python tests | `pnpm test:py` (container) | **630 passed** (538 before this milestone) |
+| Golden documentation (AC-11) | `test_documents_api.py` | The `ts_monorepo` fixture's Markdown matches `tests/golden/ts_monorepo_document.md` (205 lines, reviewed by hand); two analyses of one archive give byte-identical Markdown and JSON; no AI content in deterministic documents; viewers read but can't generate; `409` for unfinished analyses; hostile file names and docstrings can't format, link or inject HTML into the Markdown (7 tests) |
+| Markdown rendering | `test_document_content.py` | Escaping, line-start markers, code spans, cells, determinism regardless of key order, AI label first (18 tests) |
+| AI units | `test_ai_units.py` | Redaction, validation (no evidence, unknown IDs, unsupported names, caps), the evidence JSON keeps repository text inside strings, provider selection, and the Anthropic provider over a mock transport: request body and headers (model, `max_tokens`, `output_config` with schema and effort, no thinking or tools, refusal fallback on or off), refusals, truncation, invalid output, the answering model, error codes (38 tests) |
+| AI through the API (AC-12, AC-15) | `test_ai_api.py` (mock provider, socket guard) | Disabled states say why and send nothing; only owners enable, only with the current disclosure, audited; viewers can't ask; a cited, labeled explanation is stored and reused; uncited, wrongly cited, refused, truncated and failed answers store nothing; unsupported statements removed and counted; turning AI off stops queued requests; budgets refused at request and at run time; usage rows hold counts only; neither code, its secret nor evidence appear in logs (22 tests) |
+| Isolation and schema | `test_tenant_isolation.py`, `test_schema.py` | The 7 new workspace routes answer `404` to outsiders and `401` without a session; RLS forced on the 3 new tables; grant matrix updated on purpose; migrations roll back and reapply |
+| Web | `pnpm check:web` | Prettier, ESLint, TypeScript pass; **29 tests** (was 25); production build includes `/docs` and `/settings` |
+| End to end, dev server | `playwright test`, Edge | **14 passed** (was 13), including `documentation.spec.ts`: generate from the UI, read, export, follow a location to its file, AI off explained on the module page and in Settings, axe on four pages |
+| End to end, production build | `CI=1 playwright test` (`next start`), Edge | **14 passed** |
+| Browser walkthrough | Browser pane, with the mock provider via a temporary Compose override (removed afterwards) | Owner opt-in, disclosure dialog, explanation job, labeled explanation with linked evidence, no console errors; stack restored to AI off |
+| API contract | `pnpm openapi` | 8 new schemas, 5 new paths (7 operations); nothing removed or changed |
+| Secrets | gitleaks 8.30.1 `dir` | No leaks found (after fake test tokens were assembled at run time) |
+| Supply chain | `uv.lock` | `anthropic` 2.20.0 (uploaded 2026-12-10), `jiter` 0.19.0, `docstring-parser` 0.18.0, `sniffio` 1.3.1 added |
+| Docs | Link check | 162 relative links and anchors resolve |
+
+**Defects found and fixed during the milestone:** Markdown escaping too broad (backslashes before
+every period), then a `|` escaped twice, which would break tables; line-start escaping applied
+mid-line; a misleading reason for minified files; "1 import(s)" wording; the evidence JSON let
+repository text spell out a fake closing tag; the name check accepted a path because of its `.ts`
+extension; the worker's health check exceeded its timeout once the AI code was imported at start
+(R30); a document title broke mid-word; usage shown twice in Settings; an upload E2E test whose
+60-second poll ran inside a 30-second test limit; fake secrets in tests flagged by gitleaks.
+Docker Desktop stopped during a break and was restarted (as in R25); the stack came back healthy.
+
+**Not run or not verified:** the real Anthropic API (R31): nothing has been sent to it, so
+explanation quality, real token counts and cost are untested and the cost figures are estimates;
+GitHub Actions (no remote); E2E with Playwright's bundled Chromium, Firefox or WebKit; screen
+readers; usage-record pruning after 90 days (Milestone 11); per-user rate limits on explanation
+requests (Milestone 11).
 
 ### Milestone 7 — Frontend product experience (2026-12-12)
 
@@ -610,7 +708,9 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 ## 7. Next actions
 
-1. Owner: give the go-ahead for Milestone 8.
-2. Owner: move Docker's disk image to D: (§5) when convenient.
-3. Claude, Milestone 8 (after the go-ahead): deterministic documentation generated from the
-   evidence, then the optional AI layer behind its provider interface, off by default (ADR-0014).
+1. Owner: give the go-ahead for Milestone 9 (GitHub integration).
+2. Owner, when convenient: for the approved live AI check, create a Claude Console API key and put
+   it in `.env` with `CODEATLAS_AI_PROVIDER=anthropic` ([steps](privacy/AI.md#getting-a-key-operator)),
+   then tell Claude; it will run one or two explanations of the demo repository (a few cents) and
+   record real token counts and cost. Move Docker's disk image to D:.
+3. Claude, Milestone 9 (after the go-ahead): GitHub integration (Prompt 9).

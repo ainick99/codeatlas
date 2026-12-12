@@ -12,7 +12,9 @@ from codeatlas.api.middleware import RequestContextMiddleware
 from codeatlas.api.routes import (
     account,
     activity,
+    ai,
     auth,
+    documents,
     health,
     jobs,
     projects,
@@ -62,7 +64,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.blobs = LocalFilesystemBlobStore.from_settings(settings)
 
     install_error_handlers(app)
-    for module in (health, auth, account, workspaces, projects, jobs, activity, snapshots):
+    for module in (
+        health,
+        auth,
+        account,
+        workspaces,
+        projects,
+        jobs,
+        activity,
+        snapshots,
+        documents,
+        ai,
+    ):
         app.include_router(module.router)
     document_error_responses(app)
 

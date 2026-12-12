@@ -19,6 +19,7 @@ const TABS = [
   ["/graph", "Graph"],
   ["/impact", "Impact"],
   ["/diagnostics", "Diagnostics"],
+  ["/docs", "Docs"],
 ] as const;
 
 export default function ExplorerLayout({ children }: { children: ReactNode }) {

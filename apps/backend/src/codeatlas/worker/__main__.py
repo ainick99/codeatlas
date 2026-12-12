@@ -13,9 +13,6 @@ from types import FrameType
 from codeatlas.core.config import get_settings
 from codeatlas.core.logging import configure_logging
 from codeatlas.db.engine import create_db_engine, ping_database
-from codeatlas.email.sender import SmtpEmailSender
-from codeatlas.worker.runner import Worker
-from codeatlas.worker.sandbox import make_worker_undumpable
 
 logger = logging.getLogger("codeatlas.worker")
 
@@ -46,6 +43,12 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             logger.info("worker check passed")
             return 0
+
+        # Imported here so the health check stays quick: it needs configuration and the database
+        # only, not the job runner, the analyzer and every job's dependencies.
+        from codeatlas.email.sender import SmtpEmailSender
+        from codeatlas.worker.runner import Worker
+        from codeatlas.worker.sandbox import make_worker_undumpable
 
         make_worker_undumpable()  # the sandbox child can't read this process (ADR-0010)
         worker = Worker(settings, engine, sender=SmtpEmailSender(settings))

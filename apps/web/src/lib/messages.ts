@@ -19,6 +19,12 @@ const MESSAGES: Record<string, string> = {
   archive_duplicate_entry: "Two entries have the same path.",
   archive_encrypted: "Encrypted archives aren't supported.",
   archive_unsupported_compression: "Only Stored and Deflate compression are supported.",
+  ai_not_configured: "AI explanations aren't set up on this server.",
+  ai_key_missing: "AI explanations are selected on this server, but its API key isn't set.",
+  ai_disabled: "A workspace owner hasn't enabled AI explanations.",
+  disclosure_outdated: "What AI explanations send has changed; an owner has to review it again.",
+  ai_budget_exhausted: "This workspace has used its AI budget for the month.",
+  not_explainable: "Only files that were parsed can be explained.",
 };
 
 export function describeError(error: unknown): string {

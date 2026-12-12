@@ -12,7 +12,12 @@ from codeatlas.api.app import create_app
 from codeatlas.core.config import Settings
 
 SENSITIVE_NAME = re.compile(r"password|hash|secret|token", re.IGNORECASE)
-INTENDED = {"csrf_token"}  # returned on purpose: the client must echo it in X-CSRF-Token
+INTENDED = {
+    "csrf_token",  # returned on purpose: the client must echo it in X-CSRF-Token
+    # Language-model token counts (ADR-0014), not credentials; named schema by schema.
+    "AiStatusOut.monthly_token_budget",
+    "AiStatusOut.tokens_used",
+}
 
 
 def _refs(node: Any) -> Iterator[str]:
@@ -53,7 +58,9 @@ def test_no_response_schema_has_a_sensitive_field(settings: Settings) -> None:
         f"{name}.{field}"
         for name in response_schemas(openapi)
         for field in schemas[name].get("properties", {})
-        if SENSITIVE_NAME.search(field) and field not in INTENDED
+        if SENSITIVE_NAME.search(field)
+        and field not in INTENDED
+        and f"{name}.{field}" not in INTENDED
     ]
 
     assert "SessionOut" in response_schemas(openapi)  # the check really walks the responses

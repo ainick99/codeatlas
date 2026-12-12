@@ -15,6 +15,10 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // Locally the dev server compiles each page on its first visit (and again after `next build`,
+  // which shares the .next folder), so assertions get longer to settle there. CI tests the
+  // production build with the default 5 seconds.
+  expect: { timeout: process.env.CI ? 5_000 : 15_000 },
   use: {
     baseURL,
     trace: "retain-on-failure",

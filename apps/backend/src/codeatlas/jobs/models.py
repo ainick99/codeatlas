@@ -24,6 +24,8 @@ class JobKind(StrEnum):
     ANALYZE_UPLOAD = "analyze_upload"
     PURGE_PROJECT = "purge_project"
     EXPIRE_ARCHIVE = "expire_archive"
+    GENERATE_DOCUMENT = "generate_document"
+    AI_EXPLAIN = "ai_explain"
 
 
 class JobStatus(StrEnum):
@@ -38,7 +40,9 @@ class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('analyze_upload', 'purge_project', 'expire_archive')", name="kind_allowed"
+            "kind IN ('analyze_upload', 'purge_project', 'expire_archive', 'generate_document',"
+            " 'ai_explain')",
+            name="kind_allowed",
         ),
         CheckConstraint(
             "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')",
