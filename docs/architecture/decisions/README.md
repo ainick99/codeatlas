@@ -25,3 +25,4 @@ owner on 2026-12-11**. ADRs 0018 and 0019 were proposed in Milestone 7 and accep
 | [0017](0017-password-blocklist.md) | Compromised-password check: local list and patterns always, Pwned Passwords range API behind a setting | Accepted (2026-12-11) — refines the blocklist in ADR-0009; implemented in Milestone 4 |
 | [0018](0018-native-html-components.md) | Interface components on native HTML elements (`<dialog>`, `<select>`, an ARIA tree) instead of shadcn/ui on Radix or Base UI | Accepted (2026-12-12) — amends ADR-0004 |
 | [0019](0019-graph-layered-layout.md) | Layered graph view from Cytoscape.js's built-in breadthfirst layout instead of ELK | Accepted (2026-12-12) — amends ADR-0013 |
+| [0020](0020-github-app-integration.md) | GitHub integration through a read-only GitHub App, commit archives and signed, de-duplicated webhooks | Accepted (2026-12-17) — Milestone 9 |

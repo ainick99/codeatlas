@@ -98,3 +98,7 @@ def configure_logging(settings: Settings) -> None:
         uvicorn_logger.propagate = True
     # The API logs each request itself, without query strings.
     logging.getLogger("uvicorn.access").disabled = True
+    # HTTP clients log full request URLs at INFO; GitHub's temporary archive links carry access in
+    # their query string, so only their warnings and errors get through (NFR-PRIV-1).
+    for name in ("httpx2", "httpx", "httpcore", "httpcore2"):
+        logging.getLogger(name).setLevel(logging.WARNING)

@@ -18,6 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from codeatlas.core.errors import (
     ConflictError,
     DomainError,
+    GitHubUnavailableError,
     IdempotencyKeyReusedError,
     InvalidCredentialsError,
     InvalidTokenError,
@@ -146,6 +147,7 @@ _DOMAIN_STATUS: tuple[tuple[type[DomainError], int], ...] = (
     (IdempotencyKeyReusedError, 422),
     (StorageUnavailableError, 503),
     (QueryTimeoutError, 503),
+    (GitHubUnavailableError, 503),
 )
 
 

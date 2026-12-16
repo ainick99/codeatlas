@@ -20,6 +20,7 @@ from codeatlas.core.request_context import job_id_var
 from codeatlas.db.engine import ping_database
 from codeatlas.db.session import RlsContext, create_session_factory, set_rls_context
 from codeatlas.email.sender import EmailSender
+from codeatlas.github.sync import process_deliveries
 from codeatlas.identity.outbox import process_email_outbox
 from codeatlas.jobs import queue
 from codeatlas.jobs.models import JobStatus
@@ -131,8 +132,24 @@ class Worker:
     def run_once(self) -> bool:
         """One round; True when there was work, so the next round starts at once."""
         sent = self.send_emails()
+        routed = self.route_github_deliveries()
         worked = self.process_jobs()
-        return sent or worked
+        return sent or routed or worked
+
+    def route_github_deliveries(self) -> bool:
+        """Verified webhook deliveries become pull request records and import jobs."""
+        if self._settings.github_unavailable_reason is not None:
+            return False
+        run = process_deliveries(self._session_factory)
+        if run.processed or run.ignored or run.failed:
+            logger.info(
+                "github deliveries: %d processed, %d ignored, %d failed, %d jobs queued",
+                run.processed,
+                run.ignored,
+                run.failed,
+                run.queued_jobs,
+            )
+        return (run.processed + run.ignored) > 0
 
     # ---------------------------------------------------------------- jobs
 

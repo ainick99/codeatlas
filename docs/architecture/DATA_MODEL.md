@@ -353,7 +353,7 @@ marks the snapshot ready.
 
 | Milestone | Tables |
 |---|---|
-| M9 GitHub | `github_installations`, `repository_connections`, `webhook_deliveries` (`UNIQUE (delivery_id)` for replay protection); no long-lived user tokens stored (installation tokens are short-lived) — verified against GitHub documentation in M9 |
+| M9 GitHub (implemented, migration 0006, [ADR-0020](decisions/0020-github-app-integration.md)) | Tenant-owned: `github_installations` (installation ID, account, status active/suspended/deleted; unique per workspace), `github_connections` (one repository per project; sync settings and status, last synced commit), `github_pull_requests` (metadata, changed file paths, head commit, its snapshot), `github_link_states` (hashed `state` and PKCE verifier, single use, 10 minutes). Not tenant data: `github_webhook_deliveries` (`delivery_id` primary key for replay protection, reduced summary, 7-day retention; the API may only insert). `source_uploads` gains `origin` (upload/github) and `commit_sha`. The worker's webhook routing may read installations and connections, and update an installation's status, only for the installation ID in `app.github_installation_id`. No tokens are stored |
 | M10 Teams and billing | `invitations` (token hash, role, expiry), `usage_counters` (per workspace and month), `billing_events` (mock provider, idempotent by event ID) |
 
 ## 5. Integrity rules

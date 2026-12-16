@@ -39,6 +39,9 @@ class SourceUpload(Base):
             "char_length(idempotency_key) BETWEEN 1 AND 255", name="idempotency_key_length"
         ),
         CheckConstraint("char_length(rejection_code) <= 64", name="rejection_code_length"),
+        CheckConstraint("origin IN ('upload', 'github')", name="origin_allowed"),
+        CheckConstraint("commit_sha ~ '^[0-9a-f]{40,64}$'", name="commit_sha_format"),
+        CheckConstraint("origin <> 'github' OR commit_sha IS NOT NULL", name="github_has_commit"),
         UniqueConstraint("organization_id", "id"),
         UniqueConstraint("organization_id", "idempotency_key"),
         ForeignKeyConstraint(
@@ -66,4 +69,8 @@ class SourceUpload(Base):
     rejection_code: Mapped[str | None]
     idempotency_key: Mapped[str | None]
     archive_expires_at: Mapped[datetime | None]
+    # "github": imported from a connected repository at this commit (Milestone 9). GitHub's
+    # archives wrap everything in one "owner-repo-sha" folder, which the analysis strips.
+    origin: Mapped[str] = mapped_column(server_default="upload")
+    commit_sha: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

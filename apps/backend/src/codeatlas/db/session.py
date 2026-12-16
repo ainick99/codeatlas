@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session, SessionTransaction, sessionmaker
 
 _CONTEXT_KEY = "codeatlas.rls_context"
 _SET_CONTEXT = text(
-    "SELECT set_config('app.user_id', :user_id, true), set_config('app.org_id', :org_id, true)"
+    "SELECT set_config('app.user_id', :user_id, true), set_config('app.org_id', :org_id, true),"
+    " set_config('app.github_installation_id', :github_installation_id, true)"
 )
 
 
@@ -22,6 +23,9 @@ _SET_CONTEXT = text(
 class RlsContext:
     user_id: UUID | None = None
     org_id: UUID | None = None
+    # Only while the worker handles a verified GitHub webhook: lets it find the workspaces linked to
+    # that installation (migration 0006), and nothing else across workspaces.
+    github_installation_id: int | None = None
 
 
 def _apply(connection: Connection, context: RlsContext) -> None:
@@ -30,6 +34,9 @@ def _apply(connection: Connection, context: RlsContext) -> None:
         {
             "user_id": str(context.user_id) if context.user_id else "",
             "org_id": str(context.org_id) if context.org_id else "",
+            "github_installation_id": (
+                str(context.github_installation_id) if context.github_installation_id else ""
+            ),
         },
     )
 

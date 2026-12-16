@@ -18,6 +18,7 @@ EXPECTED: dict[Role, set[Permission]] = {
         P.MEMBERS_MANAGE,
         P.PROJECTS_DELETE,
         P.AUDIT_READ,
+        P.INTEGRATIONS_MANAGE,  # link and unlink GitHub (Milestone 9, ADR-0020)
     },
     Role.OWNER: set(Permission),
 }

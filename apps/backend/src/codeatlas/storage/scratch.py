@@ -16,7 +16,7 @@ from pathlib import Path
 
 logger = logging.getLogger("codeatlas.storage.scratch")
 
-PREFIXES = ("upload-", "analysis-")
+PREFIXES = ("upload-", "analysis-", "github-")
 
 
 @contextmanager

@@ -2,10 +2,11 @@
 
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { Suspense, useId, useState } from "react";
 
 import { DisclosureDetails, unavailableText } from "@/components/ai/disclosure";
 import { FormError } from "@/components/auth/auth-layout";
+import { GitHubSettings } from "@/components/github/github-settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -157,6 +158,9 @@ export default function WorkspaceSettingsPage() {
           </div>
         )}
       </Card>
+      <Suspense>
+        <GitHubSettings workspaceId={workspaceId} />
+      </Suspense>
     </div>
   );
 }

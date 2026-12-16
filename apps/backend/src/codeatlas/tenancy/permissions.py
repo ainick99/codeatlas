@@ -24,11 +24,17 @@ class Permission(StrEnum):
     PROJECTS_WRITE = "projects:write"
     PROJECTS_DELETE = "projects:delete"
     AI_MANAGE = "ai:manage"
+    INTEGRATIONS_MANAGE = "integrations:manage"  # link GitHub installations
 
 
 _VIEWER = frozenset({Permission.WORKSPACE_READ, Permission.MEMBERS_READ, Permission.PROJECTS_READ})
 _MEMBER = _VIEWER | {Permission.PROJECTS_WRITE}
-_ADMIN = _MEMBER | {Permission.MEMBERS_MANAGE, Permission.PROJECTS_DELETE, Permission.AUDIT_READ}
+_ADMIN = _MEMBER | {
+    Permission.MEMBERS_MANAGE,
+    Permission.PROJECTS_DELETE,
+    Permission.AUDIT_READ,
+    Permission.INTEGRATIONS_MANAGE,
+}
 _OWNER = _ADMIN | {Permission.WORKSPACE_UPDATE, Permission.OWNERS_MANAGE, Permission.AI_MANAGE}
 
 ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {

@@ -6,11 +6,14 @@ with their job's final transition in the same transaction as their results; the 
 failures, retries, deferrals and cancellations.
 """
 
+import dataclasses
+import hashlib
 import logging
 import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import Engine, delete, exists, func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -27,6 +30,16 @@ from codeatlas.core.config import Settings
 from codeatlas.core.errors import NotFoundError
 from codeatlas.db.session import RlsContext, set_rls_context
 from codeatlas.documents.service import generate_deterministic
+from codeatlas.github import sync
+from codeatlas.github.client import GitHubApp, GitHubError
+from codeatlas.github.models import (
+    GitHubConnection,
+    GitHubInstallation,
+    GitHubPullRequest,
+    InstallationStatus,
+    PullRequestStatus,
+    SyncStatus,
+)
 from codeatlas.ingestion.models import SourceUpload, UploadStatus
 from codeatlas.ingestion.service import archive_limits
 from codeatlas.jobs import queue
@@ -44,6 +57,7 @@ from codeatlas.worker.sandbox import (
     SandboxTimeoutError,
     run_sandbox,
 )
+from codeatlas_analysis.archive import ArchiveRejectedError, prevalidate
 from codeatlas_analysis.results import InvalidResultsError, parse_results
 from codeatlas_analysis.sandbox import CONTENTS_DIRECTORY
 
@@ -142,9 +156,12 @@ def analyze_upload(ctx: JobContext) -> None:
         if upload.status == UploadStatus.EXPIRED.value:
             raise PermanentJobError("archive_expired", "The archive has been deleted.")
         storage_key = upload.storage_key
+        from_github = upload.origin == "github"
 
     ctx.heartbeat("downloading", 2)
     limits = archive_limits(ctx.settings)
+    if from_github:  # GitHub wraps the repository in one "owner-repo-sha" folder
+        limits = dataclasses.replace(limits, strip_single_root=1)
     with scratch_directory(ctx.settings.work_root.resolve(), "analysis-") as workdir:
         archive = workdir / "archive.zip"
         try:
@@ -441,6 +458,169 @@ def ai_explain(ctx: JobContext) -> None:
         ctx.succeed(db)
 
 
+# ---------------------------------------------------------------- github_import
+
+
+def _pull_number(payload: dict[str, object]) -> int | None:
+    value = payload.get("pull_number")
+    if value is None:
+        return None
+    if not isinstance(value, int) or value < 1:
+        raise PermanentJobError("payload_invalid", "The job's payload is invalid.")
+    return value
+
+
+def _github_failure(exc: GitHubError, message: str) -> PermanentJobError:
+    error = TransientJobError if exc.transient else PermanentJobError
+    return error(exc.code, message)
+
+
+def github_import(ctx: JobContext) -> None:
+    """Import one commit of a connected repository: the default branch's head, or a pull
+    request's head with its metadata and changed files. The archive is fetched through the API
+    and then analyzed by the ordinary analysis job; nothing from the repository is run."""
+    connection_id = _uuid(ctx.job.payload, "connection_id")
+    pull_number = _pull_number(ctx.job.payload)
+    settings = ctx.settings
+    if settings.github_unavailable_reason is not None:
+        raise PermanentJobError("github_not_configured", "No GitHub App is configured.")
+    with ctx.session() as db:
+        connection = db.get(GitHubConnection, connection_id)
+        if connection is None:
+            raise PermanentJobError("github_not_connected", "The repository was disconnected.")
+        installation = db.get(GitHubInstallation, connection.installation_ref)
+        if installation is None or installation.status != InstallationStatus.ACTIVE.value:
+            raise PermanentJobError(
+                "github_installation_inactive", "The GitHub App was suspended or uninstalled."
+            )
+        if pull_number is None:
+            connection.last_sync_status = SyncStatus.SYNCING.value
+        github_installation, repository_id = installation.installation_id, connection.repository_id
+        job = db.get(Job, ctx.job.id)
+        created_by = job.created_by if job else None
+        db.commit()
+
+    ctx.heartbeat("contacting github", 5)
+    app = GitHubApp(settings)
+    try:
+        try:
+            token = app.installation_token(github_installation)
+            repository = app.repository(token, repository_id)
+            pull = files = None
+            truncated = False
+            if pull_number is not None:
+                pull = app.pull_request(token, repository.full_name, pull_number)
+                files, truncated = app.pull_request_files(token, repository.full_name, pull_number)
+                commit = pull.head_sha
+            else:
+                commit = app.branch_head(token, repository.full_name, repository.default_branch)
+        except GitHubError as exc:
+            raise _github_failure(exc, "GitHub refused or failed the request.") from exc
+
+        with ctx.session() as db:
+            connection = db.get(GitHubConnection, connection_id)
+            if connection is None:
+                raise PermanentJobError("github_not_connected", "The repository was disconnected.")
+            connection.full_name = repository.full_name  # follows renames and transfers
+            connection.default_branch = repository.default_branch
+            connection.private = repository.private
+            pull_row = (
+                sync.upsert_pull_request(db, connection, pull, files=files, truncated=truncated)
+                if pull is not None
+                else None
+            )
+            if pull_row is None and sync.latest_import_of(db, connection, commit):
+                connection.last_sync_status = SyncStatus.SUCCEEDED.value
+                connection.last_synced_sha = commit
+                connection.last_synced_at = datetime.now(UTC)
+                ctx.succeed(db)  # already imported: nothing new to analyze
+                return
+            db.commit()
+
+        ctx.heartbeat("downloading", 20)
+        limits = dataclasses.replace(archive_limits(settings), strip_single_root=1)
+        with scratch_directory(settings.work_root.resolve(), "github-") as workdir:
+            archive = workdir / "archive.zip"
+            try:
+                size = app.download_archive(
+                    token, repository.full_name, commit, archive, settings.upload_max_bytes
+                )
+            except GitHubError as exc:
+                raise _github_failure(
+                    exc, "The repository archive couldn't be downloaded."
+                ) from exc
+            digest = hashlib.sha256()
+            with archive.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            try:
+                summary = prevalidate(archive, limits)
+            except ArchiveRejectedError as exc:
+                raise PermanentJobError(exc.code.value, exc.message) from exc
+            ctx.heartbeat("storing", 60)
+            with ctx.session() as db:
+                connection = db.get(GitHubConnection, connection_id)
+                if connection is None:
+                    raise PermanentJobError(
+                        "github_not_connected", "The repository was disconnected."
+                    )
+                try:
+                    stored = sync.store_import(
+                        db,
+                        ctx.blobs,
+                        settings,
+                        connection,
+                        archive=archive,
+                        size_bytes=size,
+                        sha256=digest.hexdigest(),
+                        entries=summary.entries,
+                        commit_sha=commit,
+                        created_by=created_by,
+                    )
+                except OSError as exc:
+                    raise TransientJobError(
+                        "storage_unavailable", "File storage was unavailable."
+                    ) from exc
+                if pull is not None:
+                    row = sync.upsert_pull_request(db, connection, pull)
+                    row.snapshot_id = stored.snapshot.id
+                    row.status = PullRequestStatus.IMPORTED.value
+                else:
+                    connection.last_sync_status = SyncStatus.SUCCEEDED.value
+                    connection.last_sync_error = None
+                    connection.last_synced_sha = commit
+                    connection.last_synced_at = datetime.now(UTC)
+                ctx.succeed(db)
+    finally:
+        app.close()
+
+
+def settle_github_failure(ctx: JobContext, db: Session, code: str | None, outcome: Outcome) -> None:
+    """Show the failure where people look: on the connection or the pull request."""
+    try:
+        connection_id = _uuid(ctx.job.payload, "connection_id")
+        pull_number = _pull_number(ctx.job.payload)
+    except PermanentJobError:
+        return
+    connection = db.get(GitHubConnection, connection_id)
+    if connection is None:
+        return
+    if pull_number is None:
+        connection.last_sync_status = SyncStatus.FAILED.value
+        connection.last_sync_error = (code or "failed")[:64]
+        return
+    row = db.scalar(
+        select(GitHubPullRequest).where(
+            GitHubPullRequest.organization_id == connection.organization_id,
+            GitHubPullRequest.connection_id == connection.id,
+            GitHubPullRequest.number == pull_number,
+        )
+    )
+    if row is not None:
+        row.status = PullRequestStatus.FAILED.value
+        row.error_code = (code or "failed")[:64]
+
+
 # ---------------------------------------------------------------- purge_project
 
 
@@ -546,4 +726,5 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.PURGE_PROJECT: Handler(purge_project),
     JobKind.GENERATE_DOCUMENT: Handler(generate_document),
     JobKind.AI_EXPLAIN: Handler(ai_explain),
+    JobKind.GITHUB_IMPORT: Handler(github_import, settle_github_failure),
 }

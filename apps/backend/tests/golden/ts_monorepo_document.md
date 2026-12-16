@@ -193,8 +193,8 @@ Diagnostics are what the analyzer reported while parsing: syntax errors, limits 
 | --- | --- | --- |
 | `src/index.ts`:8 | ./polyfills | No matching file in the archive. |
 
-- **Analyzer version:** 0.2.0
-- **Results digest (SHA-256):** a5447f40f05766e76e9c59ebd1bc338a3c51e230aac273d0e58fe8c8e795d8b6
+- **Analyzer version:** 0.2.1
+- **Results digest (SHA-256):** ce96566291263ea9e7eace7cec3c41391b888d5ea223e6cd6109b91129d7b871
 - **Document generator:** doc.v1
 
 *Parsers*

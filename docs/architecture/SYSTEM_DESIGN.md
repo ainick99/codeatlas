@@ -42,7 +42,7 @@ flowchart LR
     smtp["Email delivery<br/>SMTP provider; Mailpit in development"]
     s3[("Object storage<br/>S3-compatible; local disk in development")]
     llm["LLM provider<br/>optional, off by default"]
-    gh["GitHub<br/>planned for M9"]
+    gh["GitHub<br/>optional read-only GitHub App"]
     err["Error reporting<br/>optional"]
 
     dev -->|"HTTPS: upload, explore, search"| sys
@@ -51,7 +51,8 @@ flowchart LR
     sys -->|"reset and verification email"| smtp
     sys -->|"archives and file contents"| s3
     sys -.->|"cited evidence excerpts, after opt-in"| llm
-    sys -.->|"repository archives through the API"| gh
+    sys -.->|"commit archives and pull request metadata through the API"| gh
+    gh -.->|"signed webhooks"| sys
     sys -.->|"exceptions without source code"| err
 ```
 
@@ -455,6 +456,15 @@ fixtures; the storage and API layers don't change.
    search (`depth_limit_reached`); otherwise `complete_for_static_imports`. It is never reported
    as simply "complete".
 
+**GitHub (Milestone 9, [ADR-0020](decisions/0020-github-app-integration.md)).** A `github_import`
+job requests a read-only installation token, resolves the commit (the default branch's head, or a
+pull request's head with its changed files), downloads the commit archive and stores it as a
+`source_uploads` row with `origin = github`; the usual `analyze_upload` job follows. Signed
+webhooks are stored by the API and routed by the worker (`route_github_deliveries`, every poll):
+pushes to the default branch and opened or updated pull requests enqueue imports, keyed by commit
+so repeats do nothing; installation events update the installation's status. Pull request impact
+is computed on read from the head commit's graph, like the impact view.
+
 ## 11. Documentation generation
 
 - **Deterministic generator** (Milestone 8, first part): templates filled only from indexed facts —
@@ -633,5 +643,5 @@ Versions were read from the npm registry, PyPI, Docker Hub and official release 
 | ~~tree-sitter cancellation options for pathological inputs~~ Not needed in Milestone 5: parsed files are capped at 1 MiB, pathological inputs (deep nesting, long operator chains, garbage) parse in well under a second in the tests, and the worker's wall-clock timeout bounds the whole run | 5 |
 | Upload streaming through Caddy and FastAPI at the 50 MiB limit | 4 |
 | Anthropic API details (model, structured outputs, refusal handling, data retention terms) against live documentation | 8 |
-| GitHub App permissions, webhook validation, archive download API | 9 |
+| ~~GitHub App permissions, webhook validation, archive download API~~ Verified against GitHub's documentation in Milestone 9 ([ADR-0020](decisions/0020-github-app-integration.md)); not yet exercised against a real GitHub App (needs the owner's registration) | 9 |
 | Hosting options, prices and PostgreSQL 19 availability | 13 |

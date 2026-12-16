@@ -4,16 +4,18 @@
 > [`CODEATLAS_BUILD_PLAN.md`](../CODEATLAS_BUILD_PLAN.md). Update this file at the
 > end of every milestone and before any long pause or context reset.
 
-**Last updated:** 2026-12-12
-**Current state:** Milestone 8 (Prompt 8 — documentation generation and the optional AI layer)
-complete, verified and **approved by the owner on 2026-12-13** (all decisions in §5 accepted,
-commit approved); committed locally. The approved live check against the real Claude API waits for
-the owner's key (§5). Milestone 9 (GitHub integration) is next, after the owner's go-ahead.
+**Last updated:** 2026-12-17
+**Current state:** Milestone 9 (Prompt 9 — GitHub integration) **complete, approved and committed
+locally** (2026-12-17). Milestones 0–9 are approved and committed; nothing is pushed. The integration is off
+until the owner registers a GitHub App ([setup](integrations/GITHUB.md)); it has not been run
+against real GitHub.
 **Product features implemented:** accounts, sessions, account recovery, workspaces, members and
 roles, projects, secure ZIP uploads, background analysis of Python and JavaScript/TypeScript, and
 snapshot exploration (tree, module and symbol detail, source view, symbol search, dependency graph,
 change impact), deterministic documentation with Markdown and JSON export, and optional AI
-explanations of modules (off by default; [privacy, cost and configuration](privacy/AI.md)), as an
+explanations of modules (off by default; [privacy, cost and configuration](privacy/AI.md)),
+and an optional GitHub integration (repository import, default-branch sync, pull request impact;
+off until a GitHub App is registered), as an
 API ([endpoints](api/README.md)) and in the browser.
 
 ---
@@ -22,11 +24,11 @@ API ([endpoints](api/README.md)) and in the browser.
 
 | Item | State |
 |---|---|
-| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4), `d5ede18` (Milestone 5) `bbb89b7` (Milestone 6), `33aed3f` (Milestone 7) and `4378fa7` (license, Node 26 notes); and the Milestone 8 commit; nothing pushed; no remote |
-| Product and architecture docs | PRD, system design, data model, threat model, 19 ADRs (all accepted) |
-| Web app (`apps/web`) | Next.js 16.5.1 product interface: landing page; sign-up, sign-in, password reset and email verification; workspace switcher; projects; ZIP upload with checks and progress; analysis status and history; per-analysis overview, file tree and source view, symbol search and detail, dependency graph (Cytoscape.js) with a list view, change impact, diagnostics. Documentation tab (generate, read, export), "Explain with AI" with a disclosure dialog, workspace settings for AI. Nonce-based CSP, typed API client with TanStack Query hooks, 29 unit and component tests, 14 E2E tests |
-| Backend (`apps/backend`) | FastAPI app (health, readiness incl. migration check, request IDs, problem+json documented in OpenAPI, security headers, structured logs); `identity` (Argon2id passwords and policy, server-side sessions, CSRF tokens, rate limits and progressive delays, reset and verification tokens, email outbox, security events); `tenancy` (workspaces, memberships, role matrix); `audit` (append-only events); migrations `0001`–`0005` with forced row-level security and least-privilege grants; projects, ingestion, job queue and worker; snapshot persistence and exploration; `documents` (deterministic generator, exports) and `ai` (provider interface with disabled, mock and Anthropic providers, evidence packs, secret redaction, citation validation, budgets) |
-| Analysis library (`analysis`) | `codeatlas-analysis` 0.2.0: archive reader, language-neutral model, Python (`ast`) and JavaScript/TypeScript (tree-sitter 0.27.0; grammars 0.25.0 and 0.23.2) adapters, resolvers, pipeline, results schema version 2, sandbox entry point ([ANALYSIS](architecture/ANALYSIS.md)) |
+| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4), `d5ede18` (Milestone 5) `bbb89b7` (Milestone 6), `33aed3f` (Milestone 7) `4378fa7` (license, Node 26 notes) and `5075383` (Milestone 8); and the Milestone 9 commit; nothing pushed; no remote |
+| Product and architecture docs | PRD, system design, data model, threat model, 20 ADRs (all accepted) |
+| Web app (`apps/web`) | Next.js 16.5.1 product interface: landing page; sign-up, sign-in, password reset and email verification; workspace switcher; projects; ZIP upload with checks and progress; analysis status and history; per-analysis overview, file tree and source view, symbol search and detail, dependency graph (Cytoscape.js) with a list view, change impact, diagnostics. Documentation tab (generate, read, export), "Explain with AI" with a disclosure dialog, workspace settings for AI and GitHub; a project GitHub card (import, sync status and settings, pull requests) and a pull request page with changed files and impact. Nonce-based CSP, typed API client with TanStack Query hooks, 29 unit and component tests, 14 E2E tests |
+| Backend (`apps/backend`) | FastAPI app (health, readiness incl. migration check, request IDs, problem+json documented in OpenAPI, security headers, structured logs); `identity` (Argon2id passwords and policy, server-side sessions, CSRF tokens, rate limits and progressive delays, reset and verification tokens, email outbox, security events); `tenancy` (workspaces, memberships, role matrix); `audit` (append-only events); migrations `0001`–`0006` with forced row-level security and least-privilege grants; projects, ingestion, job queue and worker; snapshot persistence and exploration; `documents` (deterministic generator, exports) and `ai` (provider interface with disabled, mock and Anthropic providers, evidence packs, secret redaction, citation validation, budgets); `github` (GitHub App client, linking, repository connections, `github_import` jobs, signed webhooks routed by the worker, pull request impact) |
+| Analysis library (`analysis`) | `codeatlas-analysis` 0.2.1 (strips a GitHub archive's single root folder on request): archive reader, language-neutral model, Python (`ast`) and JavaScript/TypeScript (tree-sitter 0.27.0; grammars 0.25.0 and 0.23.2) adapters, resolvers, pipeline, results schema version 2, sandbox entry point ([ANALYSIS](architecture/ANALYSIS.md)) |
 | Infrastructure (`infra/`) | Backend Dockerfile, Compose stack (PostgreSQL 18.7, one-off `migrate`, Mailpit, Caddy, API, worker, tools), Caddyfile |
 | Tooling | uv workspace and lockfile; pnpm workspace and lockfile; Ruff, mypy, pytest, import-linter, Prettier, ESLint, Vitest, Playwright, gitleaks config |
 | CI | `.github/workflows/ci.yml` (python, web, api-contract, e2e, security jobs; python job now provisions the database roles), validated with actionlint, **not run** (no remote) |
@@ -88,7 +90,9 @@ API ([endpoints](api/README.md)) and in the browser.
 | R27 | The Python suite grew to about 7 minutes (538 tests), mostly real sandbox runs in the snapshot and isolation tests | Accepted for now; the isolation fixture only analyzes for snapshot routes. Revisit with CI timings in Milestone 12 |
 | R28 | The Next.js dev server compiles each route on its first request, and `next build` (run by `pnpm check:web`) shares the `.next` folder, so a dev-server E2E run after a build recompiles every page and can outlast 5-second expectations | **Mitigated in Milestone 8:** local (non-CI) runs wait up to 15 seconds per assertion; CI keeps 5 seconds against the production build |
 | R30 | Python start-up inside the containers is slow because the source is read through the Windows bind mount: the worker's health check took about 12 seconds after Milestone 8 (limit 10) | **Mitigated:** `--check` imports only configuration and the database (about 8 seconds), the Anthropic SDK loads only when used, and the development health check allows 30 seconds |
-| R31 | The AI layer has not been run against the real Anthropic API: that costs money and needs the owner's key and approval | Open: the SDK request shape is tested over a mock transport and typed by mypy; a live check is approved and waits for the owner's key (§5) |
+| R31 | The AI layer has not been run against the real Anthropic API: that costs money and needs the owner's key and approval | Accepted (owner, 2026-12-13): no key, no cost. The SDK request shape is tested over a mock transport and typed by mypy; explanation quality, real token counts and cost stay unverified, and the cost figures in privacy/AI.md stay estimates. Revisit if a deployment enables AI |
+| R32 | The GitHub integration hasn't been run against real GitHub: it needs the owner to register a GitHub App (free) and, for webhooks, a public URL | Open: tested against a fake GitHub that checks the JWT, PKCE, token permissions and headers; owner steps in [GITHUB.md](integrations/GITHUB.md) |
+| R33 | The E2E tests run in parallel against one worker, which takes jobs one at a time, so a test that waits for a job can time out when other tests' analyses are queued ahead of it | Open: seen once in Milestone 9 (documentation test; passed when rerun). Options for Milestone 12: a longer wait for job-backed steps, or two workers in the E2E stack |
 | R29 | The Content Security Policy still allows inline styles (`style-src 'unsafe-inline'`): React `style` attributes, Next.js and Cytoscape.js set them | Accepted for now (§5); scripts are nonce-only. Revisit with the security review (Milestone 11) |
 | R21 | Migration `0001` was revised before its first commit, so a database built from an earlier draft no longer matches it | **Resolved locally:** the dev database was recreated. Rule added to DATA_MODEL §9: committed migrations are never edited |
 
@@ -105,10 +109,25 @@ API ([endpoints](api/README.md)) and in the browser.
 | 6 | 6 | Snapshot persistence; tree, search, graph, summary APIs; impact v1 | Graph correctness, pagination, isolation | Done (approved and committed 2026-12-12) |
 | 7 | 7 | Product UI on real APIs | Component and E2E tests | Done (approved and committed 2026-12-12) |
 | 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Done (approved and committed 2026-12-13) |
-| — | — | Stability gate: ZIP-based product works end to end | E2E journey green | — |
-| 9–15 | 9–15 | GitHub, teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
+| — | — | Stability gate: ZIP-based product works end to end | E2E journey green | Passed (Milestones 7–8 E2E) |
+| 9 | 9 | GitHub integration | Authorization, token, webhook, isolation and sync-failure tests | Done (approved and committed 2026-12-17) |
+| 10–15 | 10–15 | Teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Approved by the owner on 2026-12-17 (Milestone 9)
+
+The owner approved all recommendations and the commit.
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | [ADR-0020](architecture/decisions/0020-github-app-integration.md): a read-only GitHub App (Contents, Metadata, Pull requests), installation tokens never stored, linking through GitHub's user authorization with `state` and PKCE, commit archives instead of `git`, signed and de-duplicated webhooks | Accepted |
+| 2 | New backend dependencies: PyJWT 2.15.1 with `cryptography` 51.0.1 (RS256 app JWTs), and `httpx2` for the GitHub client | Accepted |
+| 3 | Analyzer 0.2.1: optionally strips an archive's single top-level folder, used only for GitHub imports (`origin = github`); results for uploads are unchanged apart from the version (the golden document was regenerated: version and digest lines only) | Accepted |
+| 4 | One narrow row-level security exception: the worker may read installations and connections, and update an installation's status, only for the installation ID set in its transaction, to route webhooks to their workspace | Accepted |
+| 5 | New permission `integrations:manage` for owners and admins (link and unlink GitHub); connecting a repository, syncing and analyzing pull requests need `projects:write` (members) | Accepted |
+| 6 | Register your own GitHub App and try it with a real repository (free; steps in [GITHUB.md](integrations/GITHUB.md)); keys go only into `.env` | Optional, when convenient |
+| 7 | Commit Milestone 9 (includes the two documentation edits recording the deferred AI live check) | Committed locally; not pushed |
 
 ### Approved by the owner on 2026-12-13 (Milestone 8)
 
@@ -121,7 +140,7 @@ The owner approved all recommendations and the commit.
 | 3 | New backend dependency: `anthropic` 2.20.0 (named in ADR-0014), with `jiter` 0.19.0, `docstring-parser` 0.18.0 and `sniffio` 1.3.1 | Accepted |
 | 4 | The model cites short local evidence IDs (`S3`, `C1`) that are mapped to stable references (`sym:<uuid>`) when stored, instead of sending the stable IDs themselves | Accepted |
 | 5 | Documents are stored and served as typed blocks that the web app renders directly; Markdown is only an export format (with repository text escaped), so no Markdown renderer is added to the web app (T-WEB-2) | Accepted |
-| 6 | A live check against the real Claude API: one or two explanations of the demo repository with your key, a few cents | Approved; waits for the owner to put a key in `.env` (steps in [privacy/AI.md](privacy/AI.md#getting-a-key-operator)); no key was set on 2026-12-13. Never paste it into the chat |
+| 6 | A live check against the real Claude API: one or two explanations of the demo repository with your key, a few cents | **Deferred by the owner on 2026-12-13: no key, no cost.** The Claude API is billed separately (credits bought in the Claude Console) and isn't needed: the product works with AI off, and the flow is tested with the mock provider. Revisit only if a deployment should offer real AI explanations ([steps](privacy/AI.md#getting-a-key-operator)) |
 | 7 | Commit Milestone 8 | Committed locally; not pushed |
 
 ### Implementation choices made in Milestone 8 (within accepted ADRs)
@@ -350,6 +369,56 @@ Milestone 1 threat model and is unchanged.
 | Docker disk location or C: space | Approved in Milestone 4; still to be done (owner's clicks, see above) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
+
+### Milestone 9 — GitHub integration (2026-12-16 to 2026-12-17)
+
+**Verified first:** GitHub's documentation (app JWTs at most 10 minutes; installation tokens one
+hour and limitable per request; `X-Hub-Signature-256` with GitHub's published test vector;
+redeliveries keep their delivery ID; answer within 10 seconds; setup URL `installation_id` can be
+spoofed; zipball redirects; 3,000 files per pull request; user authorization with `state` and
+PKCE; `GET /user/installations`). Not stated there, so handled defensively: the archive's
+top-level folder name and the exact permission behind the zipball and push events.
+
+**Built:** migration `0006` (four tenant tables with forced row-level security, the webhook
+delivery table, `source_uploads.origin` and `commit_sha`, job kind `github_import`, a worker
+policy scoped to one installation ID, least-privilege grants); analyzer 0.2.1 (strip a single root
+folder on request); `codeatlas.github`: client (app JWT, read-only installation tokens, archive
+download with a host allowlist, no token on the redirect and a size cap, user authorization with
+PKCE, error mapping incl. rate limits), linking, connections, sync and pull request requests,
+`github_import` jobs through the existing archive pipeline, webhook signature check, reduction and
+worker routing, pull request impact on read; 14 API routes; settings that keep it off until every
+value is set (empty placeholders included); HTTP client logs limited to warnings. Web: GitHub card
+in workspace settings (install link, link, installations, unlink), project GitHub card (choose a
+repository, sync status in words, settings, import the latest commit, disconnect, pull requests,
+analyze one by number), pull request page (changed files, dependents with completeness).
+Docs: [GITHUB.md](integrations/GITHUB.md) (owner setup), ADR-0020, threat model §4.10
+(T-GH-1 to T-GH-7), data model, system design, API reference, README, `.env.example`.
+
+**Checks:**
+
+| Check | Command | Result |
+|---|---|---|
+| GitHub tests | pytest `test_github_api.py`, `test_github_webhooks.py` | 35 passed: GitHub's signature test vector; forged, other-user, reused and wrong-code links; viewers and members can't link; read-only token permissions and JWT checked by the fake GitHub; import with root folder stripped and analysis; repeated sync imports nothing; archive redirect to another host refused; no token in any table or log; unsigned and tampered webhooks 401; replay answered `duplicate`; push to other branches ignored; pull request impact; uninstall stops imports; another workspace's installation untouched; RLS shows the worker only the named installation |
+| Tenant isolation | pytest `test_tenant_isolation.py` (+ sensitive fields, OpenAPI) | 61 passed; the 12 workspace-scoped GitHub routes added to the cross-tenant matrix |
+| Settings | pytest `test_config.py` | 24 passed (GitHub off until every value is set) |
+| Component tests | Vitest `components/github` | 7 passed |
+| E2E | Playwright `github.spec.ts` (Edge) | Passed: screens explain GitHub is off, linking 409, webhook 404, no request to github.com, no serious accessibility violations |
+| API contract | `pnpm openapi` | 11 paths and 14 schemas added; no existing schema changed |
+| Secrets | gitleaks 8.30.1 `dir` | No leaks found |
+| Doc links | relative Markdown links | 344 checked, none broken |
+| Full suite | `pnpm check` | Lint, mypy, import contracts clean; pytest 687 passed, 1 failed (the role-matrix test didn't yet list admins' new `integrations:manage`; fixed, file rerun: 45 passed; the full 10-minute suite was not rerun). Web: format, ESLint, types, 36 unit and component tests, production build pass (after formatting one file) |
+| Full E2E | `pnpm test:e2e` (Edge, dev server) | Run 1: 12 passed, 3 timed out right after `next build` (R28: first-visit compiles). Run 2: 14 passed, 1 timed out: the documentation job waited behind other tests' analyses on the single worker (log: queued, then succeeded) (R33). The failed specs rerun together: 4 passed |
+
+**Problems met:** the API role can only insert webhook deliveries, so `ON CONFLICT` with a target
+and the ORM's `RETURNING` both failed for lack of `SELECT`; replaced by a core insert that
+treats a unique violation as a duplicate. The worker's scratch folders are allow-listed by
+prefix; `github-` was added. Lucide no longer ships brand icons, so the GitHub buttons use a
+branch icon. Empty `CODEATLAS_GITHUB_*` placeholders failed settings parsing; they now mean
+"not configured".
+
+**Not done / limits:** not run against real GitHub (R32). Webhooks need a public URL. Pull request
+impact follows at most 50 changed parsed files and only static imports; files the analyzer
+doesn't parse aren't followed. Installation tokens are fetched per job, not cached.
 
 ### Milestone 8 — Documentation generation and the optional AI layer (2026-12-12 to 2026-12-13)
 
@@ -708,9 +777,8 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 ## 7. Next actions
 
-1. Owner: give the go-ahead for Milestone 9 (GitHub integration).
-2. Owner, when convenient: for the approved live AI check, create a Claude Console API key and put
-   it in `.env` with `CODEATLAS_AI_PROVIDER=anthropic` ([steps](privacy/AI.md#getting-a-key-operator)),
-   then tell Claude; it will run one or two explanations of the demo repository (a few cents) and
-   record real token counts and cost. Move Docker's disk image to D:.
-3. Claude, Milestone 9 (after the go-ahead): GitHub integration (Prompt 9).
+1. Owner: give the go-ahead for Milestone 10 (teams and billing).
+2. Owner, optional and free: register a GitHub App and try the integration with a real repository
+   ([steps](integrations/GITHUB.md)); keys go only into `.env`.
+3. Owner, when convenient: move Docker's disk image to D:.
+4. Claude, Milestone 10 (after the go-ahead): teams and billing (Prompt 10).

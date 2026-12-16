@@ -22,7 +22,7 @@ import zipfile
 import zlib
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import BinaryIO
@@ -69,6 +69,9 @@ class ArchiveLimits:
     max_path_length: int = 512
     max_path_depth: int = 64
     max_segment_length: int = 255
+    # 1: drop a single top-level folder that holds every entry, as in GitHub's archives
+    # ("owner-repo-sha/..."), so paths match the repository and stay the same across commits.
+    strip_single_root: int = 0
 
     def to_dict(self) -> dict[str, int]:
         return asdict(self)
@@ -81,6 +84,11 @@ class ArchiveLimits:
             raise ValueError(msg)
         checked: dict[str, int] = {}
         for name, value in values.items():
+            if name == "strip_single_root":
+                if value not in (0, 1) or type(value) is not int:
+                    raise ValueError("archive limit strip_single_root must be 0 or 1")
+                checked[name] = value
+                continue
             if type(value) is not int or value < 1:
                 msg = f"archive limit {name} must be a positive integer"
                 raise ValueError(msg)
@@ -377,7 +385,27 @@ def _check_entries(
                 f"Entry {index} is a file where other entries need a directory.",
             )
     _check_positions(entries, directory)
+    if limits.strip_single_root:
+        entries = _strip_single_root(entries)
     return sorted(entries, key=lambda entry: (entry.path, entry.index))
+
+
+def _strip_single_root(entries: list[CheckedEntry]) -> list[CheckedEntry]:
+    """Without the one folder every entry sits in; unchanged when there isn't exactly one, or when
+    nothing is inside it. Paths stay normalized: each is a suffix of a normalized path."""
+    roots = {entry.path.split("/", 1)[0] for entry in entries}
+    if len(roots) != 1:
+        return entries
+    (root,) = roots
+    prefix = root + "/"
+    inside = [entry for entry in entries if entry.path.startswith(prefix)]
+    if not inside or any(
+        entry.path != root and not entry.path.startswith(prefix) for entry in entries
+    ):
+        return entries
+    if any(entry.path == root and entry.kind is not EntryKind.DIRECTORY for entry in entries):
+        return entries
+    return [replace(entry, path=entry.path[len(prefix) :]) for entry in inside]
 
 
 def _suspicious_ratio(size: int, compressed: int, limits: ArchiveLimits) -> bool:

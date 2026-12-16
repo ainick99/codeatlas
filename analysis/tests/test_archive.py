@@ -16,6 +16,7 @@ from codeatlas_analysis.archive import (
     ArchiveLimits,
     ArchiveRejectedError,
     EntryDiagnostic,
+    open_archive,
     prevalidate,
     read_archive,
 )
@@ -313,3 +314,38 @@ def test_limits_round_trip_and_reject_unknown_or_bad_values() -> None:
         ArchiveLimits.from_dict({"max_files": 1})
     with pytest.raises(ValueError, match="positive integer"):
         ArchiveLimits.from_dict({"max_entries": True})
+
+
+ROOT = ArchiveLimits(strip_single_root=1)
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        # GitHub's archives: one folder named after the commit holds everything.
+        (["o-r-1a2b3c/", "o-r-1a2b3c/src/a.py", "o-r-1a2b3c/README.md"], ["README.md", "src/a.py"]),
+        (["o-r-1a2b3c/src/a.py"], ["src/a.py"]),  # no directory entries: only the root goes
+        (["a.py", "src/b.py"], ["a.py", "src/b.py"]),  # a file at the top: nothing to strip
+        (["one/a.py", "two/b.py"], ["one/a.py", "two/b.py"]),  # two roots: unchanged
+        (["only/"], []),  # nothing inside: unchanged
+    ],
+)
+def test_a_single_root_folder_can_be_stripped(
+    zips: Any, names: list[str], expected: list[str]
+) -> None:
+    entries = [zips.Entry(name, b"" if name.endswith("/") else b"x") for name in names]
+    path = zips.write(zips.build(entries))
+
+    with open_archive(path, ROOT) as archive:
+        stripped = archive.paths
+    with open_archive(path, DEFAULTS) as archive:
+        untouched = archive.paths
+
+    assert stripped == expected
+    assert untouched == sorted(name for name in names if not name.endswith("/"))
+
+
+def test_strip_single_root_is_zero_or_one() -> None:
+    assert ArchiveLimits.from_dict({"strip_single_root": 1}).strip_single_root == 1
+    with pytest.raises(ValueError, match="0 or 1"):
+        ArchiveLimits.from_dict({"strip_single_root": 2})

@@ -114,4 +114,5 @@ As decided above, with these details (code: `apps/backend/src/codeatlas/ai`; pri
 - Tests: the Anthropic provider runs against the real SDK over a mock HTTP transport (request body,
   headers, refusal, truncation, invalid output and error mapping); the end-to-end flow runs with
   the mock provider and a guard that fails the test on any connection to the provider. **No request
-  has been sent to the real API** (that costs money and needs the owner's key and approval).
+  has been sent to the real API**: the owner deferred a paid live check on 2026-12-13 (no key, no
+  cost); the product works with AI off.

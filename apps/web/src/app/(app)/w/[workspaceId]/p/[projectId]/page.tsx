@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { ProjectGitHub } from "@/components/github/project-github";
 import { MeterList } from "@/components/dashboard/meter-list";
 import { StatTiles } from "@/components/dashboard/stat-tiles";
 import { UploadPanel } from "@/components/projects/upload-panel";
@@ -73,6 +74,12 @@ export default function ProjectPage() {
           </PermissionNotice>
         )}
       </Card>
+
+      <ProjectGitHub
+        path={{ workspace_id: workspaceId, project_id: projectId }}
+        base={base}
+        writable={writable}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <History workspaceId={workspaceId} projectId={projectId} base={base} />

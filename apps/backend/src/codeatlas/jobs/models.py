@@ -26,6 +26,7 @@ class JobKind(StrEnum):
     EXPIRE_ARCHIVE = "expire_archive"
     GENERATE_DOCUMENT = "generate_document"
     AI_EXPLAIN = "ai_explain"
+    GITHUB_IMPORT = "github_import"
 
 
 class JobStatus(StrEnum):
@@ -41,7 +42,7 @@ class Job(Base):
     __table_args__ = (
         CheckConstraint(
             "kind IN ('analyze_upload', 'purge_project', 'expire_archive', 'generate_document',"
-            " 'ai_explain')",
+            " 'ai_explain', 'github_import')",
             name="kind_allowed",
         ),
         CheckConstraint(

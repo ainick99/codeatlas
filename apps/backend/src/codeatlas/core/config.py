@@ -143,9 +143,45 @@ class Settings(BaseSettings):
     # Thinking counts against max_tokens, so this is the cap on thinking plus the answer.
     ai_max_output_tokens: int = Field(default=16_000, ge=1_000, le=64_000)
     ai_monthly_token_budget: int = Field(default=1_000_000, ge=0, le=1_000_000_000)
+    # GitHub integration (Milestone 9): a read-only GitHub App that the operator registers. Off
+    # unless every value below is set. The private key, client secret and webhook secret are
+    # server-side secrets; no GitHub token is ever stored.
+    github_app_id: int | None = Field(default=None, ge=1)
+    github_app_slug: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,99}$")
+    github_client_id: str | None = Field(default=None, max_length=100)
+    github_client_secret: SecretStr | None = None
+    github_private_key: SecretStr | None = None  # PEM; "\\n" escapes are accepted
+    github_webhook_secret: SecretStr | None = None
+    github_api_url: AnyHttpUrl = AnyHttpUrl("https://api.github.com")
+    github_web_url: AnyHttpUrl = AnyHttpUrl("https://github.com")
+    # Hosts an archive download may be redirected to (GitHub serves zipballs from codeload).
+    github_archive_hosts: Annotated[tuple[str, ...], NoDecode] = ("codeload.github.com",)
+    github_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+
     ai_mock_behavior: Literal[
         "grounded", "uncited", "unknown_evidence", "unsupported_name", "refuse", "truncate", "fail"
     ] = "grounded"
+
+    @field_validator(
+        "github_app_id",
+        "github_app_slug",
+        "github_client_id",
+        "github_client_secret",
+        "github_private_key",
+        "github_webhook_secret",
+        mode="before",
+    )
+    @classmethod
+    def _empty_github_value_is_unset(cls, value: object) -> object:
+        """The placeholders in .env.example are empty: an empty value means "not configured"."""
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("github_archive_hosts", mode="before")
+    @classmethod
+    def _split_archive_hosts(cls, value: object) -> object:
+        if isinstance(value, str):
+            return tuple(part.strip().lower() for part in value.split(",") if part.strip())
+        return value
 
     @field_validator("trusted_hosts", mode="before")
     @classmethod
@@ -210,6 +246,28 @@ class Settings(BaseSettings):
         if problems:
             raise ValueError("unsafe production settings: " + "; ".join(problems))
         return self
+
+    @property
+    def github_unavailable_reason(self) -> str | None:
+        """Why the GitHub integration is off, or None when it's configured."""
+        required = (
+            self.github_app_id,
+            self.github_app_slug,
+            self.github_client_id,
+            self.github_client_secret,
+            self.github_private_key,
+            self.github_webhook_secret,
+        )
+        if any(value is None for value in required):
+            return "github_not_configured"
+        secrets = (self.github_client_secret, self.github_private_key, self.github_webhook_secret)
+        if any(
+            PLACEHOLDER_MARKER in secret.get_secret_value() or not secret.get_secret_value().strip()
+            for secret in secrets
+            if secret is not None
+        ):
+            return "github_not_configured"
+        return None
 
     @property
     def ai_unavailable_reason(self) -> str | None:

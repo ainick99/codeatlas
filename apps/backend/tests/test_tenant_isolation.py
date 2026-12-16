@@ -34,6 +34,10 @@ TENANT_TABLES = (
     "documents",
     "ai_settings",
     "ai_requests",
+    "github_installations",
+    "github_connections",
+    "github_pull_requests",
+    "github_link_states",
 )
 
 ORG = "/api/v1/orgs/{workspace_id}"
@@ -83,6 +87,22 @@ REQUESTS: dict[tuple[str, str], dict[str, Any]] = {
     ("GET", ORG + "/ai"): {},
     ("PUT", ORG + "/ai"): {"json": {"enabled": False}},
     ("POST", SNAPSHOT + "/files/{file_id}/explanations"): {},
+    # GitHub (Milestone 9): membership is checked before anything about GitHub, so placeholder
+    # installation IDs and numbers are enough to prove outsiders get 404.
+    ("GET", ORG + "/github"): {},
+    ("POST", ORG + "/github/link"): {},
+    ("DELETE", ORG + "/github/installations/{installation_id}"): {},
+    ("GET", ORG + "/github/installations/{installation_id}/repositories"): {},
+    ("GET", PROJECT + "/github"): {},
+    ("PUT", PROJECT + "/github"): {
+        "json": {"installation_id": str(uuid.UUID(int=1)), "repository_id": 1}
+    },
+    ("PATCH", PROJECT + "/github"): {"json": {"sync_default_branch": False}},
+    ("DELETE", PROJECT + "/github"): {},
+    ("POST", PROJECT + "/github/sync"): {},
+    ("GET", PROJECT + "/pull-requests"): {},
+    ("GET", PROJECT + "/pull-requests/{number}"): {},
+    ("POST", PROJECT + "/pull-requests/{number}/analyze"): {},
 }
 
 
@@ -170,6 +190,8 @@ def request_for(
         "file_id": rows.file_id,
         "symbol_id": rows.symbol_id,
         "document_id": rows.document_id,
+        "installation_id": uuid.UUID(int=1),
+        "number": 1,
     }
     url = path.format(**names)
     kwargs = dict(REQUESTS[(method, path)])

@@ -193,3 +193,36 @@ class AiBudgetExhaustedError(ConflictError):
 class NotExplainableError(ConflictError):
     code = "not_explainable"
     default_message = "Only files that were parsed can be explained."
+
+
+# ---------------------------------------------------------------- GitHub integration (Milestone 9)
+
+
+class GitHubNotConfiguredError(ConflictError):
+    code = "github_not_configured"
+    default_message = "This deployment has no GitHub App configured."
+
+
+class GitHubInstallationInactiveError(ConflictError):
+    code = "github_installation_inactive"
+    default_message = "The GitHub App was suspended or uninstalled for this account."
+
+
+class GitHubRepositoryUnavailableError(ConflictError):
+    code = "github_repository_unavailable"
+    default_message = "The GitHub App can't access this repository."
+
+
+class GitHubAlreadyConnectedError(ConflictError):
+    code = "github_already_connected"
+    default_message = "This project already imports a repository."
+
+
+class GitHubNotConnectedError(ConflictError):
+    code = "github_not_connected"
+    default_message = "This project doesn't import a GitHub repository."
+
+
+class GitHubUnavailableError(DomainError):
+    code = "github_unavailable"
+    default_message = "GitHub couldn't be reached or refused the request. Try again later."

@@ -130,3 +130,23 @@ def test_explicit_settings_ignore_the_environment(monkeypatch: pytest.MonkeyPatc
 
     assert settings.api_reload is False
     assert settings.log_level == "INFO"
+
+
+def test_github_is_off_until_every_value_is_set(make_settings: SettingsFactory) -> None:
+    """The empty placeholders copied from .env.example mean "not configured", not an error."""
+    values = {
+        "github_app_id": "123",
+        "github_app_slug": "codeatlas-test",
+        "github_client_id": "Iv1.client",
+        "github_client_secret": "client-secret",
+        "github_private_key": "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----",
+        "github_webhook_secret": "webhook-secret",
+    }
+
+    assert make_settings(**values).github_unavailable_reason is None
+    for name in values:
+        settings = make_settings(**{**values, name: "  "})
+        assert settings.github_unavailable_reason == "github_not_configured", name
+    assert make_settings(
+        **{**values, "github_webhook_secret": "change-me"}
+    ).github_unavailable_reason

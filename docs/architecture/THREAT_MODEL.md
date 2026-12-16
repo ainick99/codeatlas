@@ -196,14 +196,17 @@ flowchart LR
 | T-OPS-3 | I, E | Operators browsing customer data | No cross-tenant admin UI in the MVP; future operations view behind a separate platform role with audit | After M10 | Database administrators can still read data |
 | T-OPS-4 | D | One workspace starves others of workers | Per-workspace concurrency limit in the claim query; quotas in M10 | `test_jobs_and_worker.py::test_a_workspace_at_its_limit_waits_while_others_run` | Limit is best-effort under races |
 
-### 4.10 GitHub integration (Milestone 9, preliminary)
+### 4.10 GitHub integration (Milestone 9, [ADR-0020](decisions/0020-github-app-integration.md))
 
-| ID | STRIDE | Threat | Planned mitigations (verified against GitHub documentation in M9) |
+| ID | STRIDE | Threat | Mitigations (implemented and tested in Milestone 9) |
 |---|---|---|---|
-| T-GH-1 | S, T | Spoofed or replayed webhooks | HMAC signature validation; delivery IDs stored and de-duplicated; stale deliveries rejected |
-| T-GH-2 | I, E | Token theft or over-broad scopes | GitHub App with read-only permissions; short-lived installation tokens instead of stored user tokens; private key only in the secret store |
-| T-GH-3 | I | SSRF through user-supplied repository URLs | Only the GitHub API host is contacted; repositories identified by installation and ID, not URLs |
-| T-GH-4 | E | Hooks, submodules or LFS executing during fetch | Download archives through the API instead of running `git`; the same archive pipeline and sandbox as uploads |
+| T-GH-1 | S, T, R | Spoofed or replayed webhooks | HMAC-SHA256 over the raw body checked in constant time before parsing (GitHub's test vector in the tests); bodies capped at 5 MiB; `X-GitHub-Delivery` stored unique, so replays and redeliveries do nothing; payloads reduced to routing fields; endpoint off (404) without a secret |
+| T-GH-2 | I, E | Token theft or over-broad scopes | GitHub App with read-only Contents, Metadata and Pull requests; each installation token requested with exactly those permissions, held in memory for one job, never stored or logged (a test searches every table and the logs); user tokens discarded after listing installations; secrets only in `.env`; HTTP client request logs limited to warnings |
+| T-GH-3 | I | SSRF through repository URLs or archive redirects | Repositories chosen by installation and numeric ID from GitHub's own list, never URLs; names validated before use in paths; the client never follows redirects itself; the archive redirect must be HTTPS to an allowed host (`codeload.github.com`) and is fetched without the token |
+| T-GH-4 | E | Hooks, submodules, LFS or workflows executing during fetch | No `git`: commit archives through the API, capped at the upload limit and run through the same prevalidation, sandboxed extraction and static analysis as uploads |
+| T-GH-5 | S, E | Linking someone else's installation (forged `installation_id` on the setup URL, CSRF on the callback) | The setup URL is ignored; linking runs the user authorization flow with a hashed, single-use, 10-minute `state` bound to the user and workspace, plus PKCE; only installations of this app that the user can access are linked; owners and admins only |
+| T-GH-6 | I, T | A webhook for one installation touching another workspace | The worker sees installations and connections only for the installation ID set in its transaction (RLS policy), then writes in the owning workspace's context; tested with two workspaces |
+| T-GH-7 | D | Webhook floods or huge pull requests | Size cap and de-duplication at the edge; deliveries processed from a queue, retried at most 5 times and deleted after 7 days; imports idempotent per commit; at most 3,000 changed files and 50 impact targets |
 
 ## 5. Abuse cases
 

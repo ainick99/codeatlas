@@ -224,6 +224,10 @@ docker compose --env-file .env -f infra/compose/compose.yaml down --volumes
 
 ## 7. Privacy notes
 
+- The GitHub integration stays off until you register your own GitHub App and put its values in
+  `.env` ([setup](../integrations/GITHUB.md)). GitHub can't deliver webhooks to `localhost`;
+  locally, import commits and analyze pull requests on request instead.
+
 - Next.js sends anonymous telemetry unless `NEXT_TELEMETRY_DISABLED=1` is set; CI sets it.
 - `pnpm audit` and `pip-audit` send the list of dependency names and versions to their advisory
   services; no source code is sent.

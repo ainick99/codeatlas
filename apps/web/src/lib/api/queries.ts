@@ -487,3 +487,194 @@ export function useRequestExplanation(path: SnapshotPath, fileId: string) {
     },
   });
 }
+
+// ---------------------------------------------------------------- GitHub (optional integration)
+
+export type GitHubStatus = Schemas["GitHubStatusOut"];
+export type GitHubConnection = Schemas["ConnectionOut"];
+export type PullRequest = Schemas["PullRequestOut"];
+
+type ProjectPath = { workspace_id: string; project_id: string };
+
+export function useGitHub(workspaceId: string) {
+  return useQuery({
+    queryKey: ["github", workspaceId],
+    queryFn: () =>
+      call(
+        apiClient.GET("/api/v1/orgs/{workspace_id}/github", {
+          params: { path: { workspace_id: workspaceId } },
+        }),
+      ),
+  });
+}
+
+export function useLinkGitHub(workspaceId: string) {
+  return useMutation({
+    mutationFn: () =>
+      call(
+        apiClient.POST("/api/v1/orgs/{workspace_id}/github/link", {
+          params: { path: { workspace_id: workspaceId } },
+        }),
+      ),
+  });
+}
+
+export function useUnlinkInstallation(workspaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (installationId: string) =>
+      call(
+        apiClient.DELETE("/api/v1/orgs/{workspace_id}/github/installations/{installation_id}", {
+          params: { path: { workspace_id: workspaceId, installation_id: installationId } },
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["github", workspaceId] }),
+  });
+}
+
+export function useRepositories(workspaceId: string, installationId: string | null) {
+  return useQuery({
+    queryKey: ["github-repositories", workspaceId, installationId],
+    enabled: installationId !== null,
+    queryFn: () =>
+      call(
+        apiClient.GET(
+          "/api/v1/orgs/{workspace_id}/github/installations/{installation_id}/repositories",
+          {
+            params: { path: { workspace_id: workspaceId, installation_id: installationId ?? "" } },
+          },
+        ),
+      ),
+  });
+}
+
+export function useProjectGitHub(path: ProjectPath) {
+  return useQuery({
+    queryKey: ["project-github", path.workspace_id, path.project_id],
+    queryFn: () =>
+      call(
+        apiClient.GET("/api/v1/orgs/{workspace_id}/projects/{project_id}/github", {
+          params: { path },
+        }),
+      ),
+    // Poll while an import is queued or running.
+    refetchInterval: (query) => {
+      const status = query.state.data?.connection?.last_sync_status;
+      return status === "queued" || status === "syncing" ? 3000 : false;
+    },
+  });
+}
+
+function useInvalidateProject(path: ProjectPath) {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({
+      queryKey: ["project-github", path.workspace_id, path.project_id],
+    });
+    void client.invalidateQueries({ queryKey: ["project", path.workspace_id, path.project_id] });
+    void client.invalidateQueries({
+      queryKey: ["pull-requests", path.workspace_id, path.project_id],
+    });
+  };
+}
+
+export function useConnectRepository(path: ProjectPath) {
+  const invalidate = useInvalidateProject(path);
+  return useMutation({
+    mutationFn: (body: Schemas["ConnectIn"]) =>
+      call(
+        apiClient.PUT("/api/v1/orgs/{workspace_id}/projects/{project_id}/github", {
+          params: { path },
+          body,
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateConnection(path: ProjectPath) {
+  const invalidate = useInvalidateProject(path);
+  return useMutation({
+    mutationFn: (body: Schemas["ConnectionUpdateIn"]) =>
+      call(
+        apiClient.PATCH("/api/v1/orgs/{workspace_id}/projects/{project_id}/github", {
+          params: { path },
+          body,
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDisconnectRepository(path: ProjectPath) {
+  const invalidate = useInvalidateProject(path);
+  return useMutation({
+    mutationFn: () =>
+      call(
+        apiClient.DELETE("/api/v1/orgs/{workspace_id}/projects/{project_id}/github", {
+          params: { path },
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSyncRepository(path: ProjectPath) {
+  const invalidate = useInvalidateProject(path);
+  return useMutation({
+    mutationFn: () =>
+      call(
+        apiClient.POST("/api/v1/orgs/{workspace_id}/projects/{project_id}/github/sync", {
+          params: { path },
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function usePullRequests(path: ProjectPath, enabled = true) {
+  return useQuery({
+    queryKey: ["pull-requests", path.workspace_id, path.project_id],
+    enabled,
+    queryFn: () =>
+      call(
+        apiClient.GET("/api/v1/orgs/{workspace_id}/projects/{project_id}/pull-requests", {
+          params: { path },
+        }),
+      ),
+  });
+}
+
+export function usePullRequest(path: ProjectPath, number: number) {
+  return useQuery({
+    queryKey: ["pull-request", path.workspace_id, path.project_id, number],
+    queryFn: () =>
+      call(
+        apiClient.GET("/api/v1/orgs/{workspace_id}/projects/{project_id}/pull-requests/{number}", {
+          params: { path: { ...path, number } },
+        }),
+      ),
+    // Poll until the head commit's analysis is ready (or failed).
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (!data || data.impact_ready || data.pull_request.status === "failed") return false;
+      if (data.snapshot_status === "failed") return false;
+      return 3000;
+    },
+  });
+}
+
+export function useAnalyzePullRequest(path: ProjectPath) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (number: number) =>
+      call(
+        apiClient.POST(
+          "/api/v1/orgs/{workspace_id}/projects/{project_id}/pull-requests/{number}/analyze",
+          { params: { path: { ...path, number } } },
+        ),
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: ["pull-requests", path.workspace_id, path.project_id] }),
+  });
+}

@@ -4,6 +4,13 @@ from codeatlas.ai.models import AiRequest, AiSettings
 from codeatlas.audit.models import AuditEvent
 from codeatlas.db.base import Base
 from codeatlas.documents.models import Document
+from codeatlas.github.models import (
+    GitHubConnection,
+    GitHubInstallation,
+    GitHubLinkState,
+    GitHubPullRequest,
+    GitHubWebhookDelivery,
+)
 from codeatlas.identity.models import (
     EmailOutbox,
     EmailVerificationToken,
@@ -41,6 +48,11 @@ __all__ = [
     "Document",
     "EmailOutbox",
     "EmailVerificationToken",
+    "GitHubConnection",
+    "GitHubInstallation",
+    "GitHubLinkState",
+    "GitHubPullRequest",
+    "GitHubWebhookDelivery",
     "Job",
     "Membership",
     "Organization",

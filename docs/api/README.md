@@ -41,7 +41,7 @@ and browsers authenticate with a cookie ([ADR-0009](../architecture/decisions/00
 Sessions expire after 72 hours without use or 14 days after sign-in, whichever comes first.
 Changing the password signs out every other session; resetting it signs out all of them.
 
-## Endpoints (Milestones 3 to 8)
+## Endpoints (Milestones 3 to 9)
 
 | Method and path | Purpose | Success |
 |---|---|---|
@@ -194,6 +194,30 @@ become queryable in Milestone 6.
   `ai_refused`, `ai_truncated`, `ai_answer_rejected`, `ai_invalid_output`, `ai_input_too_large`,
   `ai_provider_*`, `ai_rate_limited`, `ai_timeout`. Privacy and cost: [docs/privacy/AI.md](../privacy/AI.md).
 
+### GitHub (Milestone 9, optional)
+
+Off unless the deployment has a GitHub App ([setup](../integrations/GITHUB.md)): `409
+github_not_configured`, and the webhook endpoint answers `404`.
+
+- `GET /orgs/{id}/github`: whether it's configured, the install link and the linked
+  installations. `POST /orgs/{id}/github/link` (owners and admins) returns GitHub's authorization
+  URL; `GET /github/callback` finishes linking and redirects to the workspace settings with
+  `?github=linked` or an error code. `DELETE /orgs/{id}/github/installations/{installation_id}`
+  unlinks; `GET .../installations/{installation_id}/repositories` lists what the app can read.
+- `GET|PUT|PATCH|DELETE /orgs/{id}/projects/{project_id}/github`: the project's repository
+  connection (`PUT` with `installation_id` and `repository_id` connects and queues an import;
+  `PATCH` changes `sync_default_branch` and `analyze_pull_requests`). `POST .../github/sync`
+  imports the default branch's latest commit (`202`; `job` is `null` when one is already queued).
+- `GET .../pull-requests` lists analyzed pull requests; `POST .../pull-requests/{number}/analyze`
+  imports a pull request's head commit; `GET .../pull-requests/{number}` returns its changed files
+  and, once the head commit is analyzed, the files that depend on them.
+- `POST /github/webhooks` (from GitHub only): `401 signature_invalid` unless
+  `X-Hub-Signature-256` matches; `413` over 5 MiB; `{"status": "accepted" | "duplicate" |
+  "ignored"}`.
+- Failed imports report `github_*` codes in the connection's `last_sync_error` or the pull
+  request's `error_code`, for example `github_installation_inactive`, `github_repository_removed`,
+  `github_archive_too_large`, `github_archive_redirect_refused`, `github_rate_limited`.
+
 ### Roles
 
 | Permission | Viewer | Member | Admin | Owner |
@@ -202,6 +226,7 @@ become queryable in Milestone 6.
 | Read projects, uploads, jobs and project activity | ✓ | ✓ | ✓ | ✓ |
 | Create and rename projects, upload, cancel and retry jobs, generate documents, ask for AI explanations | | ✓ | ✓ | ✓ |
 | Manage members, delete projects, read the audit log | | | ✓ | ✓ |
+| Link and unlink GitHub installations | | | ✓ | ✓ |
 | Rename the workspace, manage owners, manage AI settings | | | | ✓ |
 
 A workspace always keeps at least one owner (`409 last_owner`).
