@@ -127,6 +127,13 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: cp .env.example .env
+      # The API and worker run as uid 10001 (backend.Dockerfile) and write blobs and scratch files
+      # under .data in the bind-mounted checkout, which belongs to the runner's user on Linux.
+      # (Docker Desktop on Windows and macOS doesn't enforce this, so it only shows up in CI.)
+      - name: Data folders the containers can write
+        run: |
+          mkdir -p .data/blobs .data/work
+          sudo chown -R 10001:10001 .data
       - run: docker compose --env-file .env -f infra/compose/compose.yaml up -d --build --wait
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @codeatlas/web build
