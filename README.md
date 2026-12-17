@@ -33,7 +33,7 @@ Details: [product requirements](docs/product/PRD.md).
 | Local stack | Docker Compose with PostgreSQL 18, Mailpit, Caddy edge proxy, API and worker |
 | Quality gates | Ruff, mypy (strict), pytest (including cross-tenant, role-matrix, session and schema tests), import-linter, Prettier, ESLint, TypeScript, Vitest, Playwright, secret scanning, dependency audits |
 | API contract | TypeScript types generated from the API's OpenAPI document, with a drift check in CI |
-| CI | GitHub Actions workflow, validated with actionlint; **not yet run**, because the repository hasn't been pushed |
+| CI | GitHub Actions workflow, validated with actionlint; first run started by the first push (2026-12-17) |
 
 Screenshots will be captured from the running product in Milestone 14.
 

@@ -1,4 +1,4 @@
 # Reviewed false positives only (gitleaks fingerprints: commit:file:rule:line).
 # An example Idempotency-Key UUID in the API reference of the Milestone 4 commit; it is a
 # client-chosen request ID, not a credential, and was later replaced by a placeholder.
-f3690d8940601bf5dc937ffe715b82267d543c5f:docs/api/README.md:generic-api-key:94
+84b66e5425d0ff41316da214cc0ed5a58feb7b90:docs/api/README.md:generic-api-key:94

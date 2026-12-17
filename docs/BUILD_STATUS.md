@@ -24,14 +24,14 @@ API ([endpoints](api/README.md)) and in the browser.
 
 | Item | State |
 |---|---|
-| Repository | Local Git repository on `main`: `f9538ad` (Milestones 0–2), `cfdac08` (Milestone 3), `f3690d8` (Milestone 4), `d5ede18` (Milestone 5) `bbb89b7` (Milestone 6), `33aed3f` (Milestone 7) `4378fa7` (license, Node 26 notes) and `5075383` (Milestone 8); and the Milestone 9 commit; nothing pushed; no remote |
+| Repository | Local Git repository on `main`: `a298c5e` (Milestones 0–2), `f691469` (Milestone 3), `84b66e5` (Milestone 4), `3ab5050` (Milestone 5) `1d45f5c` (Milestone 6), `52704d5` (Milestone 7) `d288e78` (license, Node 26 notes), `5b37ed5` (Milestone 8), `38686a7` (Milestone 9) and `60f7e1b` (gitleaks false positive); pushed to `github.com/ainick99/codeatlas` (public) on 2026-12-17. Commit emails were changed to the GitHub no-reply address before the first push, so these IDs differ from earlier copies of this file |
 | Product and architecture docs | PRD, system design, data model, threat model, 20 ADRs (all accepted) |
 | Web app (`apps/web`) | Next.js 16.5.1 product interface: landing page; sign-up, sign-in, password reset and email verification; workspace switcher; projects; ZIP upload with checks and progress; analysis status and history; per-analysis overview, file tree and source view, symbol search and detail, dependency graph (Cytoscape.js) with a list view, change impact, diagnostics. Documentation tab (generate, read, export), "Explain with AI" with a disclosure dialog, workspace settings for AI and GitHub; a project GitHub card (import, sync status and settings, pull requests) and a pull request page with changed files and impact. Nonce-based CSP, typed API client with TanStack Query hooks, 29 unit and component tests, 14 E2E tests |
 | Backend (`apps/backend`) | FastAPI app (health, readiness incl. migration check, request IDs, problem+json documented in OpenAPI, security headers, structured logs); `identity` (Argon2id passwords and policy, server-side sessions, CSRF tokens, rate limits and progressive delays, reset and verification tokens, email outbox, security events); `tenancy` (workspaces, memberships, role matrix); `audit` (append-only events); migrations `0001`–`0006` with forced row-level security and least-privilege grants; projects, ingestion, job queue and worker; snapshot persistence and exploration; `documents` (deterministic generator, exports) and `ai` (provider interface with disabled, mock and Anthropic providers, evidence packs, secret redaction, citation validation, budgets); `github` (GitHub App client, linking, repository connections, `github_import` jobs, signed webhooks routed by the worker, pull request impact) |
 | Analysis library (`analysis`) | `codeatlas-analysis` 0.2.1 (strips a GitHub archive's single root folder on request): archive reader, language-neutral model, Python (`ast`) and JavaScript/TypeScript (tree-sitter 0.27.0; grammars 0.25.0 and 0.23.2) adapters, resolvers, pipeline, results schema version 2, sandbox entry point ([ANALYSIS](architecture/ANALYSIS.md)) |
 | Infrastructure (`infra/`) | Backend Dockerfile, Compose stack (PostgreSQL 18.7, one-off `migrate`, Mailpit, Caddy, API, worker, tools), Caddyfile |
 | Tooling | uv workspace and lockfile; pnpm workspace and lockfile; Ruff, mypy, pytest, import-linter, Prettier, ESLint, Vitest, Playwright, gitleaks config |
-| CI | `.github/workflows/ci.yml` (python, web, api-contract, e2e, security jobs; python job now provisions the database roles), validated with actionlint, **not run** (no remote) |
+| CI | `.github/workflows/ci.yml` (python, web, api-contract, e2e, security jobs; python job now provisions the database roles), validated with actionlint; first run started by the push of 2026-12-17 |
 | Developer docs | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/operations/LOCAL_DEVELOPMENT.md`, `docs/api/README.md`, updated `CLAUDE.md` |
 
 ## 2. Environment inventory (updated 2026-12-11)
@@ -74,7 +74,7 @@ API ([endpoints](api/README.md)) and in the browser.
 | R6 | `core.autocrlf = true` | **Resolved:** `.gitattributes` (LF) plus repo-local `core.autocrlf = false`; all 102 files to be committed are LF |
 | R7 | Spaces in the project path | Handled: all scripts and Compose paths work; `docker run -v` needs PowerShell with the Windows path |
 | R8, R9, R10, R12, R14 | Queue/driver choice, TypeScript pin, symlinks, MinIO, Next.js proxy limits | Resolved in design (Milestone 1) and implemented as designed |
-| R11 | No GitHub remote | Open: CI can't run until an approved push |
+| R11 | No GitHub remote | **Resolved 2026-12-17:** pushed (owner's approval) to `github.com/ainick99/codeatlas`, public; the push starts the first CI run |
 | R13 | ESLint 10 vs. plugin peer ranges | **Resolved:** ESLint 10.16 lints cleanly; `pnpm install` reports the documented peer warning |
 | **R15** | **Smart App Control blocks uv's console-script launchers, SQLAlchemy's compiled extension, psycopg's binary driver and grimp** | **Mitigated:** Python services and tools run in Linux containers ([ADR-0016](architecture/decisions/0016-backend-in-containers-for-development.md)); Ruff and mypy run natively through `python -m` |
 | R16 | Starting Docker Desktop also started other local projects' containers (postiz, temporal, supoclip), which occupy ports 8000 and 8080 and use memory | Mitigated: CodeAtlas uses ports 8090/8100/5433 (configurable). Those containers were left untouched |
@@ -102,7 +102,7 @@ API ([endpoints](api/README.md)) and in the browser.
 |---|---|---|---|---|
 | 0 | 0 | Environment inventory, risks, plan | This file | Done |
 | 1 | 1 | PRD, architecture, data model, threat model, ADRs | Diagrams render; links resolve | Done (approved 2026-12-11) |
-| 2 | 2 | Monorepo foundation, tooling, Compose, health endpoints, CI | §6 Milestone 2 | Done (committed as `f9538ad` on 2026-12-11) |
+| 2 | 2 | Monorepo foundation, tooling, Compose, health endpoints, CI | §6 Milestone 2 | Done (committed as `a298c5e` on 2026-12-11) |
 | 3 | 3 | Schema and migrations, auth, workspaces, roles, RLS | Isolation, role and session tests pass | Done (approved and committed 2026-12-11) |
 | 4 | 4 | Projects, secure ZIP ingestion, PostgreSQL job queue | Adversarial-archive, queue, isolation tests | Done (approved and committed 2026-12-11) |
 | 5 | 5 | Analysis model, sandbox, Python then JS/TS adapters | Golden-file tests incl. malformed sources | Done (approved and committed 2026-12-12) |
@@ -346,7 +346,7 @@ Milestone 1 threat model and is unchanged.
 
 ### Decided in Milestone 2
 
-- First local commit approved and made (`f9538ad`).
+- First local commit approved and made (`a298c5e`).
 
 ### Implementation choices made in Milestone 2 (within accepted ADRs)
 
