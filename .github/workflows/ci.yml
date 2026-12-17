@@ -51,7 +51,10 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.12"
+          # uv 0.13.17 offers CPython 3.14.11, the backend image's Python (0.13.12 stops at 3.14.10);
+          # the golden-file test records the parser's Python version, so CI must match the image.
+          version: "0.13.17"
+          python-version: "3.14.11"
           enable-cache: true
       - run: uv sync --locked
       - run: uv run ruff format --check .
@@ -88,7 +91,10 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.12"
+          # uv 0.13.17 offers CPython 3.14.11, the backend image's Python (0.13.12 stops at 3.14.10);
+          # the golden-file test records the parser's Python version, so CI must match the image.
+          version: "0.13.17"
+          python-version: "3.14.11"
           enable-cache: true
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -153,11 +159,21 @@ jobs:
           zricethezav/gitleaks:v8.30.1 git /repo --config /repo/.gitleaks.toml --redact --verbose
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.12"
+          version: "0.13.17"
       - name: Python dependency advisories (pip-audit)
+        # Retried because a slow pypi.org answer (seen on the first run) isn't a finding; an advisory
+        # still fails every attempt.
         run: |
           uv export --locked --format requirements-txt --no-emit-workspace --output-file "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit==2.10.1 --requirement "$RUNNER_TEMP/requirements.txt" --disable-pip --progress-spinner off
+          for attempt in 1 2 3; do
+            if uvx pip-audit==2.10.1 --requirement "$RUNNER_TEMP/requirements.txt" --disable-pip \
+              --progress-spinner off --timeout 60; then
+              exit 0
+            fi
+            echo "pip-audit attempt $attempt failed"
+            if [ "$attempt" -lt 3 ]; then sleep 30; fi
+          done
+          exit 1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           run_install: false

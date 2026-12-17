@@ -59,7 +59,7 @@ API ([endpoints](api/README.md)) and in the browser.
 | pnpm | 12.25.1 | Pinned via `packageManager`; store on `D:\.pnpm-store\v11` |
 | Python (native) | 3.14.2 | Used only for Ruff and mypy (Smart App Control) |
 | Python (containers) | 3.14.11 | `python:3.14.11-slim` base image |
-| uv | 0.13.12 | Native and in the image |
+| uv | 0.13.12 | Native and in the image; CI uses 0.13.17 with CPython 3.14.11 (matching the image), since 0.13.12 offers only up to 3.14.10 |
 | Microsoft Edge | 158.0.4370.61 (signed) | Used for local Playwright runs |
 
 ## 3. Blockers and risks
@@ -74,7 +74,7 @@ API ([endpoints](api/README.md)) and in the browser.
 | R6 | `core.autocrlf = true` | **Resolved:** `.gitattributes` (LF) plus repo-local `core.autocrlf = false`; all 102 files to be committed are LF |
 | R7 | Spaces in the project path | Handled: all scripts and Compose paths work; `docker run -v` needs PowerShell with the Windows path |
 | R8, R9, R10, R12, R14 | Queue/driver choice, TypeScript pin, symlinks, MinIO, Next.js proxy limits | Resolved in design (Milestone 1) and implemented as designed |
-| R11 | No GitHub remote | **Resolved 2026-12-17:** pushed (owner's approval) to `github.com/ainick99/codeatlas`, public; the push starts the first CI run |
+| R11 | No GitHub remote | **Resolved 2026-12-17:** pushed (owner's approval) to `github.com/ainick99/codeatlas`, public. First CI run: web, API contract and secret scan passed; pip-audit failed on a pypi.org timeout (now retried with a longer timeout) and the golden-file test failed because CI ran Python 3.14.10 while the results record the parser's version (CI now pins 3.14.11, like the image) |
 | R13 | ESLint 10 vs. plugin peer ranges | **Resolved:** ESLint 10.16 lints cleanly; `pnpm install` reports the documented peer warning |
 | **R15** | **Smart App Control blocks uv's console-script launchers, SQLAlchemy's compiled extension, psycopg's binary driver and grimp** | **Mitigated:** Python services and tools run in Linux containers ([ADR-0016](architecture/decisions/0016-backend-in-containers-for-development.md)); Ruff and mypy run natively through `python -m` |
 | R16 | Starting Docker Desktop also started other local projects' containers (postiz, temporal, supoclip), which occupy ports 8000 and 8080 and use memory | Mitigated: CodeAtlas uses ports 8090/8100/5433 (configurable). Those containers were left untouched |
