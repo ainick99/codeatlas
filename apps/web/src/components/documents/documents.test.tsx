@@ -60,6 +60,39 @@ const DETERMINISTIC: DocumentContent = {
 };
 
 describe("DocumentView", () => {
+  it("shows hidden characters in paths, but links to the real file", () => {
+    const path = "src/invoice\u202Esj.exe";
+    const content: DocumentContent = {
+      title: `AI explanation: ${path}`,
+      label: null,
+      sections: [
+        {
+          id: "paths",
+          title: "Paths",
+          blocks: [
+            {
+              type: "facts",
+              items: [
+                { label: "Where", value: { path, line: 3 } },
+                { label: "Folder", value: "li\u200Bb" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    renderWithQueries(<DocumentView content={content} fileLink={fileLink} />);
+
+    expect(
+      screen.getByRole("heading", { name: "AI explanation: src/invoice[U+202E]sj.exe" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "src/invoice[U+202E]sj.exe:3" })).toHaveAttribute(
+      "href",
+      fileLink(path, 3),
+    );
+    expect(screen.getByText("li[U+200B]b")).toBeVisible();
+  });
+
   it("renders every block as text, with locations as links into the files view", () => {
     const { container } = renderWithQueries(
       <DocumentView content={DETERMINISTIC} fileLink={fileLink} />,

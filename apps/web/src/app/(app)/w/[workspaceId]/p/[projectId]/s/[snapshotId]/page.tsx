@@ -6,7 +6,7 @@ import { fileHref, useExplorer } from "@/components/explorer/snapshot-context";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, revealHidden } from "@/lib/format";
 import { ranked, readStats } from "@/lib/stats";
 
 type Rank = { id: string; path: string; value: number };
@@ -19,7 +19,7 @@ export default function OverviewPage() {
   const rows = (items: Rank[] | undefined) =>
     (items ?? []).map((item) => ({
       key: item.id,
-      label: item.path,
+      label: revealHidden(item.path),
       value: item.value,
       href: fileHref(base, item.id),
     }));

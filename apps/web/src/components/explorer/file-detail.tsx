@@ -10,7 +10,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { type Schemas } from "@/lib/api/client";
 import { useFile } from "@/lib/api/queries";
-import { formatBytes, formatNumber, plural } from "@/lib/format";
+import { formatBytes, formatNumber, plural, revealHidden } from "@/lib/format";
 
 import { fileHref, symbolHref } from "./snapshot-context";
 import { SourceView } from "./source-view";
@@ -54,12 +54,14 @@ export function FileDetail({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <h2 className="font-mono text-lg font-semibold break-all">{file.path}</h2>
+        <h2 className="font-mono text-lg font-semibold break-all">{revealHidden(file.path)}</h2>
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <StatusBadge status={file.status} />
           {file.language && <Badge>{file.language}</Badge>}
           <span>{formatBytes(file.size_bytes)}</span>
-          {file.module_name && <span className="font-mono text-xs">{file.module_name}</span>}
+          {file.module_name && (
+            <span className="font-mono text-xs">{revealHidden(file.module_name)}</span>
+          )}
         </div>
         {file.doc_excerpt && (
           <p className="text-sm text-slate-700 dark:text-slate-300">{file.doc_excerpt}</p>
@@ -251,11 +253,11 @@ function EdgeList({
                 href={fileHref(base, other.id, String(direction === "in" ? edge.line : 1))}
                 className="font-mono text-[13px] underline-offset-2 hover:underline"
               >
-                {other.path}
+                {revealHidden(other.path)}
               </Link>
             ) : (
               <span className="font-mono text-[13px]">
-                {edge.target_external ?? (edge.specifier || "(not a literal)")}
+                {revealHidden(edge.target_external ?? (edge.specifier || "(not a literal)"))}
               </span>
             )}
             {direction === "out" && <ResolutionBadge resolution={edge.resolution} />}

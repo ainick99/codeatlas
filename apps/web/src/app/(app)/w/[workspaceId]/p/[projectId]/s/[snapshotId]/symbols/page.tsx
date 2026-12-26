@@ -14,6 +14,7 @@ import { SelectField, TextField } from "@/components/ui/field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { type SymbolQuery, useSymbolSearch } from "@/lib/api/queries";
 import { ranked, readStats } from "@/lib/stats";
+import { revealHidden } from "@/lib/format";
 
 const KINDS = [
   "class",
@@ -157,7 +158,7 @@ function SymbolsView() {
                   </span>
                   <span className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
                     <span className="truncate">
-                      {hit.file.path}:{hit.start_line}
+                      {revealHidden(hit.file.path)}:{hit.start_line}
                     </span>
                     {MATCH_LABELS[hit.match] && (
                       <span className="shrink-0">{MATCH_LABELS[hit.match]}</span>

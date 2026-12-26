@@ -22,7 +22,7 @@ import {
   useSyncRepository,
   useUpdateConnection,
 } from "@/lib/api/queries";
-import { formatDate } from "@/lib/format";
+import { formatDate, revealHidden } from "@/lib/format";
 import { describeError } from "@/lib/messages";
 
 type Path = { workspace_id: string; project_id: string };
@@ -282,7 +282,7 @@ function PullRequests({ path, base }: { path: Path; base: string }) {
           >
             <GitPullRequest aria-hidden className="size-4 text-slate-500" />
             <span className="font-mono text-slate-600 dark:text-slate-400">#{item.number}</span>
-            <span className="font-medium">{item.title || "(untitled)"}</span>
+            <span className="font-medium">{revealHidden(item.title) || "(untitled)"}</span>
             <Badge>{item.state}</Badge>
             {item.status === "failed" && <Badge tone="danger">failed</Badge>}
           </Link>

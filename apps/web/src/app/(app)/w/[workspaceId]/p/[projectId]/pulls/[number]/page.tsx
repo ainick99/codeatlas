@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice, Spinner } from "@/components/ui/states";
 import { useAnalyzePullRequest, usePullRequest } from "@/lib/api/queries";
-import { plural } from "@/lib/format";
+import { plural, revealHidden } from "@/lib/format";
 import { describeError } from "@/lib/messages";
 import { canWrite, useCurrentWorkspace, useRouteIds } from "@/lib/workspace";
 
@@ -54,15 +54,15 @@ export default function PullRequestPage() {
       <div className="flex flex-col gap-2">
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           <GitPullRequest aria-hidden className="size-6 text-slate-500" />
-          {pull.title || "(untitled)"}
+          {revealHidden(pull.title) || "(untitled)"}
           <span className="font-normal text-slate-500">#{pull.number}</span>
         </h1>
         <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <Badge>{pull.state}</Badge>
           {pull.author_login && <span>by {pull.author_login}</span>}
           <span>
-            <span className="font-mono">{pull.head_ref}</span> into{" "}
-            <span className="font-mono">{pull.base_ref}</span>
+            <span className="font-mono">{revealHidden(pull.head_ref)}</span> into{" "}
+            <span className="font-mono">{revealHidden(pull.base_ref)}</span>
           </span>
           <span>
             head <span className="font-mono">{pull.head_sha.slice(0, 7)}</span>
@@ -107,9 +107,11 @@ export default function PullRequestPage() {
           {data.changed_files.map((file) => (
             <li key={file.path} className="flex flex-wrap items-center gap-2">
               <Badge>{STATUS[file.status] ?? file.status}</Badge>
-              <span className="font-mono text-[13px]">{file.path}</span>
+              <span className="font-mono text-[13px]">{revealHidden(file.path)}</span>
               {file.previous_path && (
-                <span className="text-xs text-slate-500">from {file.previous_path}</span>
+                <span className="text-xs text-slate-500">
+                  from {revealHidden(file.previous_path)}
+                </span>
               )}
             </li>
           ))}
@@ -182,12 +184,12 @@ export default function PullRequestPage() {
                             href={fileHref(snapshotBase, dependent.file.id)}
                             className="font-mono text-[13px] text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-300"
                           >
-                            {dependent.file.path}
+                            {revealHidden(dependent.file.path)}
                           </Link>
                         </th>
                         <td className="py-1.5 pr-4 tabular-nums">{dependent.distance}</td>
                         <td className="py-1.5 font-mono text-xs text-slate-600 dark:text-slate-400">
-                          {dependent.via.join(" → ")}
+                          {revealHidden(dependent.via.join(" → "))}
                         </td>
                       </tr>
                     ))}

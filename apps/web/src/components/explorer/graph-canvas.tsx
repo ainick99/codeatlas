@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { type Schemas } from "@/lib/api/client";
+import { revealHidden } from "@/lib/format";
 
 type Graph = Schemas["GraphOut"];
 export type LayoutName = "fcose" | "breadthfirst";
@@ -43,14 +44,17 @@ export function toElements(graph: Graph): ElementDefinition[] {
       if (node.kind === "file") groups.add(folderOf(node.path));
     }
     for (const folder of groups) {
-      elements.push({ data: { id: `group:${folder}`, label: folder || "/" }, classes: "group" });
+      elements.push({
+        data: { id: `group:${folder}`, label: revealHidden(folder) || "/" },
+        classes: "group",
+      });
     }
   }
   for (const node of graph.nodes) {
     elements.push({
       data: {
         id: node.id,
-        label: node.label,
+        label: revealHidden(node.label),
         parent:
           graph.level === "file" && node.kind === "file"
             ? `group:${folderOf(node.path)}`

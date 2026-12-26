@@ -13,8 +13,8 @@ customers upload private code.
 
 ## 1. Result
 
-12 findings: 2 high, 3 medium, 7 low. Eleven are fixed, with the evidence
-listed for each. One low finding (SR-12) is open. No critical finding was made.
+12 findings: 2 high, 3 medium, 7 low. All are fixed, with the evidence listed for
+each (SR-12 in Milestone 12). No critical finding was made.
 
 ## 2. What was done
 
@@ -83,7 +83,7 @@ already past their period. Failed analyses never push out a usable one.
 | SR-09 | A hijacked parser could start processes that outlive the analysis | Fixed: no new processes; the group is always killed. `test_resource_limits_are_lowered_for_good` (`fork refused`) |
 | SR-10 | Simultaneous requests creating a project or AI settings caused server errors | Fixed. `test_two_projects_racing_for_a_name_conflict_cleanly`; AI settings only through the repeated hostile-value run |
 | SR-11 | A member removed while their upload was arriving could still complete it | Fixed: checked again. `test_access_lost_while_an_upload_arrives_refuses_it` |
-| SR-12 | The threat model said the interface flags invisible and right-to-left characters in file names; it doesn't | **Open.** The claim is corrected (T-UPL-6). Such names are shown as text and can mislead, not run. Planned for Milestone 12 |
+| SR-12 | The threat model said the interface flags invisible and right-to-left characters in file names; it doesn't | Fixed on 2026-12-26: paths, and pull request titles and branches, show such characters as `[U+202E]`. `revealHidden` cases in `lib.test.ts`; component tests; E2E `web-security.spec.ts` checks every view it visits. Not covered: names in exported Markdown, symbol names and source text |
 
 Also verified: the worker's memory and environment can't be read by the sandbox's user
 (`test_other_processes_cant_read_the_workers_environment`), listed as untested in T-ANL-3.
@@ -110,7 +110,7 @@ Areas were used as a checklist. Individual requirements were **not** verified on
 
 | Area | Reviewed | Open points |
 |---|---|---|
-| Encoding, validation, web frontend security | Yes | SR-12, inline styles |
+| Encoding, validation, web frontend security | Yes | Inline styles |
 | API and web services | Yes | General rate limit |
 | File handling | Yes | Sandbox isolation |
 | Authentication, sessions, tokens | Yes | No MFA |

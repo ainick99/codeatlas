@@ -39,15 +39,26 @@ test("pages carry a strict, per-request Content Security Policy", async ({ reque
 const IMG = "<img src=x onerror=window.__xss=1>";
 const SVG = "<svg onload=window.__xss=1>";
 const SCRIPT = "<script>window.__xss=1</script>";
+// Displayed as "x/invoicest.ts" unless the hidden right-to-left override is shown.
+const SPOOFED = "invoice\u202Ets";
 const HOSTILE = storedZip({
   "x/README.md": `# Notes ${SCRIPT}\n\n[open](javascript:window.__xss=1)\n`,
   [`x/${IMG}.ts`]: `export const payload = "${SCRIPT}";\n/** ${IMG} */\nexport function render(): string {\n  return payload;\n}\n`,
-  "x/main.ts": `import { render } from "./${IMG}";\n\nexport function start(): string {\n  return render();\n}\n`,
+  [`x/${SPOOFED}.ts`]: "export const total = 1;\n",
+  "x/main.ts": `import { render } from "./${IMG}";\nimport { total } from "./${SPOOFED}";\n\nexport const sum = total;\n\nexport function start(): string {\n  return render();\n}\n`,
   [`x/${SVG}/tool.py`]: `def greet():\n    """${IMG}"""\n    return "${SCRIPT}"\n`,
 });
 
-async function noScriptRan(page: Page) {
+/** No script ran, and no name hides characters from people reading it or hearing it read. */
+async function shownSafely(page: Page) {
   expect(await page.evaluate(() => (window as { __xss?: unknown }).__xss)).toBeUndefined();
+  const hidden = await page.evaluate(() => {
+    const labels = [...document.querySelectorAll("[aria-label], [title]")].map(
+      (element) => `${element.getAttribute("aria-label")} ${element.getAttribute("title")}`,
+    );
+    return [document.body.innerText, ...labels].filter((text) => text.includes("\u202E"));
+  });
+  expect(hidden).toEqual([]);
 }
 
 test("repository names and contents are shown as text, never run", async ({ page }) => {
@@ -90,22 +101,25 @@ test("repository names and contents are shown as text, never run", async ({ page
   // The project page, with the hostile upload name in its history and activity.
   await page.goto(`/w/${workspace}/p/${project}`);
   await expect(page.getByRole("heading", { level: 1, name: "Hostile names" })).toBeVisible();
-  await noScriptRan(page);
+  await shownSafely(page);
 
   // The file tree and the source view.
   await page.goto(`${base}/files`);
   const tree = page.getByRole("tree", { name: "Repository files" });
   await tree.getByRole("treeitem", { name: "x" }).click();
   await expect(tree.getByRole("treeitem", { name: SVG })).toBeVisible();
+  await tree.getByRole("treeitem", { name: "invoice[U+202E]ts.ts" }).click();
+  await expect(page.getByRole("heading", { name: "x/invoice[U+202E]ts.ts" })).toBeVisible();
+  await shownSafely(page);
   await tree.getByRole("treeitem", { name: `${IMG}.ts` }).click();
   await expect(page.getByText(`export const payload = "${SCRIPT}";`)).toBeVisible();
   await expect(page.getByText(`/** ${IMG} */`)).toBeVisible();
-  await noScriptRan(page);
+  await shownSafely(page);
   // Markdown isn't parsed, so its contents aren't stored or shown, and never rendered as HTML.
   await tree.getByRole("treeitem", { name: "README.md" }).click();
   await expect(page).toHaveURL(/[?&]file=/);
   await expect(page.getByRole("link", { name: "open" })).toHaveCount(0);
-  await noScriptRan(page);
+  await shownSafely(page);
 
   // Symbol search and detail.
   await page.goto(`${base}/symbols`);
@@ -115,26 +129,31 @@ test("repository names and contents are shown as text, never run", async ({ page
     .getByRole("button", { name: /^render function/ })
     .click();
   await expect(page.getByText(`x/${IMG}.ts`).first()).toBeVisible();
-  await noScriptRan(page);
+  await shownSafely(page);
 
   // The graph (diagram labels, then the list view) and impact.
   await page.goto(`${base}/graph?level=file`);
   await expect(page.getByRole("img", { name: /Dependency diagram/ })).toBeVisible();
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "list" }).click();
   await expect(page.getByRole("button", { name: `x/${IMG}.ts` })).toBeVisible();
-  await noScriptRan(page);
+  await shownSafely(page);
   await page.goto(`${base}/impact`);
   await page.getByLabel("File", { exact: true }).fill(`x/${IMG}.ts`);
   await page.getByRole("button", { name: "Analyze impact" }).click();
   await expect(page.getByLabel("Impact", { exact: true })).toContainText("x/main.ts");
-  await noScriptRan(page);
+  await shownSafely(page);
+  await page.getByLabel("File", { exact: true }).fill(`x/${SPOOFED}.ts`);
+  await page.getByRole("button", { name: "Analyze impact" }).click();
+  await expect(page.getByLabel("Impact", { exact: true })).toContainText("invoice[U+202E]ts.ts");
+  await shownSafely(page);
 
   // The overview and diagnostics.
   await page.goto(base);
-  await expect(page.getByRole("navigation", { name: "Analysis views" })).toBeVisible();
+  await expect(page.getByLabel("Most depended on").first()).toContainText("invoice[U+202E]ts.ts");
+  await shownSafely(page);
   await page.goto(`${base}/diagnostics`);
   await expect(page.getByRole("heading", { level: 1, name: "Hostile names" })).toBeVisible();
-  await noScriptRan(page);
+  await shownSafely(page);
 
   expect(dialogs).toEqual([]);
 });

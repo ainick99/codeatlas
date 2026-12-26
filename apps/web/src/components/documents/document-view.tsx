@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/components/ui/cn";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, revealHidden } from "@/lib/format";
 
 // The structure of a generated document (codeatlas.document.v1). It is rendered as React
 // elements, never parsed from Markdown, so repository text can't become HTML or links.
@@ -47,7 +47,7 @@ function LocationLink({ value, fileLink }: { value: Location; fileLink: FileLink
       href={fileLink(value.path, value.line)}
       className="font-mono text-[13px] break-all text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-300"
     >
-      {value.path}
+      {revealHidden(value.path)}
       {value.line ? `:${value.line}` : ""}
     </Link>
   );
@@ -61,12 +61,12 @@ function CellView({ value, fileLink }: { value: Cell | undefined; fileLink: File
   if (typeof value === "number") {
     return <>{Number.isInteger(value) ? formatNumber(value) : value.toFixed(1)}</>;
   }
-  return <>{value}</>;
+  return <>{revealHidden(value)}</>;
 }
 
 /** Statement text with `backticked` names shown as code; the text itself stays text. */
 function InlineCode({ text }: { text: string }) {
-  const parts = text.split(/(`[^`\n]+`)/g);
+  const parts = revealHidden(text).split(/(`[^`\n]+`)/g);
   return (
     <>
       {parts.map((part, index) =>
@@ -88,12 +88,12 @@ function InlineCode({ text }: { text: string }) {
 function BlockView({ block, fileLink }: { block: Block; fileLink: FileLink }): ReactNode {
   switch (block.type) {
     case "paragraph":
-      return <p className="max-w-3xl text-sm leading-6">{block.text}</p>;
+      return <p className="max-w-3xl text-sm leading-6">{revealHidden(block.text)}</p>;
     case "list":
       return block.items.length ? (
         <ul className="ml-5 flex max-w-3xl list-disc flex-col gap-1.5 text-sm leading-6">
           {block.items.map((item, index) => (
-            <li key={index}>{item}</li>
+            <li key={index}>{revealHidden(item)}</li>
           ))}
         </ul>
       ) : null;
@@ -212,7 +212,7 @@ export function DocumentView({
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 id="document-title" className="text-xl font-semibold tracking-tight">
-            {content.title}
+            {revealHidden(content.title)}
           </h2>
           {actions}
         </div>

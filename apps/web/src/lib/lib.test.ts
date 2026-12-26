@@ -2,7 +2,7 @@ import { parseLines } from "@/components/explorer/source-view";
 
 import { ApiError } from "./api/client";
 import { checkArchive, MAX_UPLOAD_BYTES } from "./api/upload";
-import { formatBytes, plural, safeNext } from "./format";
+import { formatBytes, plural, revealHidden, safeNext } from "./format";
 import { describeError } from "./messages";
 import { ranked, readStats } from "./stats";
 
@@ -44,6 +44,29 @@ describe("safeNext", () => {
     ["javascript:alert(1)", "/app"],
   ])("only follows %s if it stays on this site", (value, expected) => {
     expect(safeNext(value)).toBe(expected);
+  });
+});
+
+describe("revealHidden", () => {
+  it.each([
+    ["a right-to-left override", "invoice\u202Esj.exe", "invoice[U+202E]sj.exe"],
+    ["a zero-width space", "ad\u200Bmin.ts", "ad[U+200B]min.ts"],
+    ["a joiner between Latin letters", "ad\u200Dmin.ts", "ad[U+200D]min.ts"],
+    ["a variation selector after a letter", "a\uFE0F.ts", "a[U+FE0F].ts"],
+    ["a filler that looks like a space", "a\u3164.ts", "a[U+3164].ts"],
+    ["several, beyond the basic plane too", "\u2066a\u{E0041}", "[U+2066]a[U+E0041]"],
+  ])("shows %s", (_what, name, shown) => {
+    expect(revealHidden(name)).toBe(shown);
+  });
+
+  it.each([
+    ["plain", "src/lib/math.ts"],
+    ["Hebrew", "שלום.ts"],
+    ["Persian, whose spelling needs a non-joiner", "می\u200Cخواهم.py"],
+    ["Hindi, whose spelling needs a joiner", "क्\u200Dष.py"],
+    ["emoji made of several characters", "👩🏽\u200D💻-❤️\u200D🔥-1️⃣.md"],
+  ])("leaves %s names as they are", (_what, name) => {
+    expect(revealHidden(name)).toBe(name);
   });
 });
 

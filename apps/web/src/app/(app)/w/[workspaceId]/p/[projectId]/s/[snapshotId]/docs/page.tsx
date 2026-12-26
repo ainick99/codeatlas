@@ -21,7 +21,7 @@ import {
   useDocuments,
   useRequestDocument,
 } from "@/lib/api/queries";
-import { formatDate } from "@/lib/format";
+import { formatDate, revealHidden } from "@/lib/format";
 import { describeError } from "@/lib/messages";
 import { canWrite, useCurrentWorkspace } from "@/lib/workspace";
 
@@ -98,7 +98,7 @@ function DocumentList({
                   ) : (
                     <FileText aria-hidden className="size-4 shrink-0 text-slate-500" />
                   )}
-                  {item.title}
+                  {revealHidden(item.title)}
                 </span>
                 <span className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                   {ai ? <Badge tone="warning">AI-generated</Badge> : <Badge>From the index</Badge>}

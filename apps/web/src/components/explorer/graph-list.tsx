@@ -1,7 +1,7 @@
 "use client";
 
 import { type Schemas } from "@/lib/api/client";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, revealHidden } from "@/lib/format";
 
 type Graph = Schemas["GraphOut"];
 
@@ -15,7 +15,9 @@ export function GraphList({
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
-  const labels = new Map(graph.nodes.map((node) => [node.id, node.path ?? node.label]));
+  const labels = new Map(
+    graph.nodes.map((node) => [node.id, revealHidden(node.path ?? node.label)]),
+  );
   const edges = selected
     ? graph.edges.filter((edge) => edge.source === selected || edge.target === selected)
     : [];
@@ -63,7 +65,7 @@ export function GraphList({
                     onClick={() => onSelect(node.id)}
                     className="font-mono text-[13px] text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-300"
                   >
-                    {node.path || node.label}
+                    {revealHidden(node.path || node.label)}
                   </button>
                   {node.status === "parse_error" && (
                     <span className="ml-2 text-xs text-slate-600 dark:text-slate-400">

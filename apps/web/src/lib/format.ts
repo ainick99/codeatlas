@@ -26,6 +26,22 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${formatNumber(count)} ${count === 1 ? one : many}`;
 }
 
+// Characters that draw nothing or reorder their neighbours. Joiners and variation selectors are fine
+// where spelling (Persian, Hindi) or emoji need them; after a Latin letter they only hide.
+const HIDDEN =
+  /(?<![\p{Lo}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}])[\u200C\u200D\p{Variation_Selector}](?!\u20E3)|[^\P{Default_Ignorable_Code_Point}\u200C\u200D\p{Variation_Selector}]/gu;
+
+/**
+ * A repository path as it really is: "invoice\u202Esj.exe" would display as "invoiceexe.js", so its
+ * hidden character is written out (threat model T-UPL-6). For display only, never for look-ups.
+ */
+export function revealHidden(text: string): string {
+  return text.replace(
+    HIDDEN,
+    (char) => `[U+${char.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}]`,
+  );
+}
+
 /**
  * A redirect target from the query string, accepted only if it stays on this site. Resolved the
  * way the browser will: it drops tabs and line breaks, so "/\t/evil.example" leaves the site.

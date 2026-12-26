@@ -113,7 +113,8 @@ API ([endpoints](api/README.md)) and in the browser.
 | 9 | 9 | GitHub integration | Authorization, token, webhook, isolation and sync-failure tests | Done (approved and committed 2026-12-17) |
 | 10 | 10 | Teams: email invitations and member management (billing postponed, §5) | §6 Milestone 10 | Done (approved 2026-12-25, committed 2026-12-26) |
 | 11 | 11 | Security and reliability review, fixes, retention | §6 Milestone 11 | Done (approved 2026-12-26 and committed) |
-| 12–15 | 12–15 | Quality, deployment prep, release candidate, review | See plan | Pending |
+| 12 | 12 | Quality, accessibility and performance, one task at a time | §6 Milestone 12 | In progress: 1 of 7 tasks done |
+| 13–15 | 13–15 | Deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
 
@@ -395,10 +396,29 @@ Milestone 1 threat model and is unchanged.
 
 ## 6. Milestone log
 
+### Milestone 12 — Quality, accessibility and performance (started 2026-12-26)
+
+| # | Task | Status |
+|---|---|---|
+| 1 | Show hidden and right-to-left characters in repository paths and pull requests (SR-12, the last open finding of Milestone 11) | Done 2026-12-26 |
+| 2 | A general request limit per user (security review §4) | Next |
+| 3 | Reliable E2E runs on a busy machine: job-backed waits, one worker (R33) | Pending |
+| 4 | Measure and fix performance: NFR-PERF-1 to 3, query plans, large repositories (reference dataset needed) | Pending |
+| 5 | Accessibility and keyboard journeys, phone layouts (NFR-A11Y-1, AC-13) | Pending |
+| 6 | Loading and error states, pagination, useful logs | Pending |
+| 7 | Quality report with before and after evidence | Pending |
+
+**Task 1.** Tests first: 15 new unit and component cases, one changed, and the extended `web-security.spec.ts` failed on
+the old code (the E2E test against the old production build), then passed. `revealHidden` in
+`lib/format.ts` is display only; links and look-ups keep the real path. Names in Hebrew, Persian and
+Hindi, and emoji, stay as they are. Checks: Prettier, ESLint, types, 61 unit and component tests, build,
+and all 16 E2E tests in one run. The backend suite wasn't rerun: no Python file changed since its last
+full run.
+
 ### Milestone 11 — Security and reliability review (2026-12-26)
 
 **Report:** [SECURITY_REVIEW.md](security/SECURITY_REVIEW.md). 12 findings (2 high, 3 medium, 7 low);
-11 fixed, one low open (SR-12). High: linking GitHub offered repositories the user can't access
+11 fixed here, the last low one (SR-12) as Milestone 12's first task. High: linking GitHub offered repositories the user can't access
 (SR-01), and one account could stall the API (SR-02).
 
 **Built:** migration `0008` (repositories per GitHub installation, least-privilege retention rights);
@@ -847,8 +867,8 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 ## 7. Next actions
 
-1. Owner: give the go-ahead for Milestone 12 (quality, accessibility and performance).
+1. Owner: say when to start Milestone 12's second task.
 2. Owner, optional: a GitHub App is configured locally; try the integration with a real repository
    ([steps](integrations/GITHUB.md)); keys go only into `.env`.
 3. Owner, when convenient: move Docker's disk image to D:.
-4. Claude, Milestone 12 (after the go-ahead): quality, accessibility and performance (Prompt 12).
+4. Claude, on the owner's word: Milestone 12, task 2 (the list is in §6). Nothing since `e0f0b7e` is pushed.

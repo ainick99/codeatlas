@@ -15,7 +15,7 @@ import { cn } from "@/components/ui/cn";
 import { SelectField, TextField } from "@/components/ui/field";
 import { EmptyState, ErrorState, LoadingState, Notice } from "@/components/ui/states";
 import { type GraphQuery, useGraph } from "@/lib/api/queries";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, revealHidden } from "@/lib/format";
 
 function GraphView() {
   const router = useRouter();
@@ -157,8 +157,10 @@ function GraphView() {
           <span className="flex flex-wrap items-center gap-3">
             <span>
               Showing the neighborhood of{" "}
-              <span className="font-mono">{focus.replace(/^(dir|file|ext):/, "")}</span>, {depth}{" "}
-              step{depth === 1 ? "" : "s"} away.
+              <span className="font-mono">
+                {revealHidden(focus.replace(/^(dir|file|ext):/, ""))}
+              </span>
+              , {depth} step{depth === 1 ? "" : "s"} away.
             </span>
             <Button
               size="sm"
@@ -214,7 +216,7 @@ function GraphView() {
                   <div className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="font-mono text-sm font-semibold break-all">
-                        {node.path || node.label}
+                        {revealHidden(node.path || node.label)}
                       </h2>
                       <Button
                         variant="ghost"
