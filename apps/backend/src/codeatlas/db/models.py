@@ -34,7 +34,7 @@ from codeatlas.snapshots.models import (
     Symbol,
     SymbolReference,
 )
-from codeatlas.tenancy.models import Membership, Organization
+from codeatlas.tenancy.models import Invitation, Membership, Organization
 
 __all__ = [
     "AiRequest",
@@ -53,6 +53,7 @@ __all__ = [
     "GitHubLinkState",
     "GitHubPullRequest",
     "GitHubWebhookDelivery",
+    "Invitation",
     "Job",
     "Membership",
     "Organization",

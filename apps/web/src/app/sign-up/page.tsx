@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { type FormEvent, Suspense, useState } from "react";
 
 import { AuthLayout, FormError } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
@@ -10,12 +10,22 @@ import { TextField } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/states";
 import { isApiError } from "@/lib/api/client";
 import { useSignUp } from "@/lib/api/queries";
+import { safeNext, withFragment } from "@/lib/format";
 import { describeError } from "@/lib/messages";
 
 const MIN_PASSWORD = 15;
 
 export default function SignUpPage() {
+  return (
+    <Suspense>
+      <SignUp />
+    </Suspense>
+  );
+}
+
+function SignUp() {
   const router = useRouter();
+  const next = safeNext(useSearchParams().get("next"));
   const signUp = useSignUp();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -31,7 +41,7 @@ export default function SignUpPage() {
     setTooShort(false);
     signUp.mutate(
       { display_name: name, email, password },
-      { onSuccess: () => router.replace("/app") },
+      { onSuccess: () => router.replace(withFragment(next)) },
     );
   }
 

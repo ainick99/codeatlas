@@ -111,9 +111,23 @@ API ([endpoints](api/README.md)) and in the browser.
 | 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Done (approved and committed 2026-12-13) |
 | — | — | Stability gate: ZIP-based product works end to end | E2E journey green | Passed (Milestones 7–8 E2E) |
 | 9 | 9 | GitHub integration | Authorization, token, webhook, isolation and sync-failure tests | Done (approved and committed 2026-12-17) |
-| 10–15 | 10–15 | Teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
+| 10 | 10 | Teams: email invitations and member management (billing postponed, §5) | §6 Milestone 10 | Done (approved 2026-12-25, committed 2026-12-26) |
+| 11–15 | 11–15 | Security review, quality, deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Approved by the owner on 2026-12-25 (Milestone 10)
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Milestone 10 as built: team invitations and member management, without billing or quotas | Accepted |
+| 2 | [ADR-0021](architecture/decisions/0021-workspace-invitations.md): invitations bound to the invited address and to the inviter's rights | Accepted |
+
+### Decided by the owner on 2026-12-20 (before Milestone 10)
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Postpone billing: no pricing models, plans or billing (mock or real) in the product for now; keep refining the product itself. Teams, invitations, roles and audit from Prompt 10 are not affected by this decision | Billing deferred until the owner reopens it |
 
 ### Approved by the owner on 2026-12-17 (Milestone 9)
 
@@ -369,6 +383,27 @@ Milestone 1 threat model and is unchanged.
 | Docker disk location or C: space | Approved in Milestone 4; still to be done (owner's clicks, see above) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
+
+### Milestone 10 — Team invitations (2026-12-25)
+
+**Built** ([ADR-0021](architecture/decisions/0021-workspace-invitations.md)): migration
+`0007` (`invitations` with forced row-level security, outbox columns), invite, renew, revoke,
+preview and accept in `codeatlas.tenancy.invitations` with 5 API routes, the invitation email, a
+Members card in workspace settings (roles, remove, leave, invite, open invitations) and the
+`/invite` page. Also fixed: the overview and documentation pages scrolled sideways on narrow
+screens (long paths, the results digest).
+
+| Check | Result |
+|---|---|
+| Backend suite, in parallel shards in the container | 702 passed (11 new invitation tests, 3 new routes in the cross-tenant matrix); import contracts kept |
+| Ruff, mypy (native) | Clean |
+| Web: Prettier, ESLint, types, unit and component tests, production build | Pass; 42 tests (6 new) |
+| E2E (Edge, production build, a separate stack with its own database) | Full run: 14 of 16 passed, invitations included; the documentation and journey tests timed out with the machine at 100% CPU. Rerun alone: documentation passed, journey timed out again, then passed (57 s) once the other CodeAtlas stack was stopped |
+
+**Not done / limits:** no usage quotas or plan limits (postponed with billing). Expired invitations
+stay listed until the retention jobs (Milestone 11). `github.spec.ts` expects GitHub to be off, so it
+fails against a stack whose `.env` has a GitHub App configured. gitleaks and pip-audit weren't run
+(CI runs them); no dependency was added.
 
 ### Milestone 9 — GitHub integration (2026-12-16 to 2026-12-17)
 
@@ -777,8 +812,8 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 ## 7. Next actions
 
-1. Owner: give the go-ahead for Milestone 10 (teams and billing).
-2. Owner, optional and free: register a GitHub App and try the integration with a real repository
+1. Owner: give the go-ahead for Milestone 11 (security review).
+2. Owner, optional: a GitHub App is configured locally; try the integration with a real repository
    ([steps](integrations/GITHUB.md)); keys go only into `.env`.
 3. Owner, when convenient: move Docker's disk image to D:.
-4. Claude, Milestone 10 (after the go-ahead): teams and billing (Prompt 10).
+4. Claude, Milestone 11 (after the go-ahead): security and reliability review (Prompt 11).

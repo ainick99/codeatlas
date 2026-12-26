@@ -118,7 +118,7 @@ snapshots with status, analyzer version and counts → open an older snapshot re
 **J8 — Account recovery.** Forgot password → same response whether or not the account exists →
 email link → set a new password → every existing session is signed out → sign in.
 
-**J9 — Team access (Later, M10).** Invite by email → accept → role-limited access; viewers are
+**J9 — Team access (M10).** Invite by email → accept → role-limited access; viewers are
 read-only.
 
 ## 6. Scope

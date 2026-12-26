@@ -39,6 +39,21 @@ class LastOwnerError(ConflictError):
     default_message = "A workspace must keep at least one owner."
 
 
+class AlreadyMemberError(ConflictError):
+    code = "already_member"
+    default_message = "This person is already a member of the workspace."
+
+
+class EmailNotVerifiedError(ConflictError):
+    code = "email_not_verified"
+    default_message = "Confirm your own email address before inviting people."
+
+
+class InvitationEmailMismatchError(ConflictError):
+    code = "invitation_email_mismatch"
+    default_message = "This invitation was sent to a different email address."
+
+
 class ValidationFailedError(DomainError):
     code = "validation_error"
     default_message = "The request is invalid."

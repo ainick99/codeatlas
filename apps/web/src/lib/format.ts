@@ -33,3 +33,8 @@ export function safeNext(value: string | null): string {
   }
   return value;
 }
+
+/** Adds the current URL fragment, which carries an invitation's token through sign-in. */
+export function withFragment(path: string): string {
+  return `${path}${window.location.hash}`;
+}

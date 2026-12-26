@@ -77,7 +77,7 @@ interface MailpitMessage {
 export async function emailedToken(
   request: APIRequestContext,
   to: string,
-  kind: "reset-password" | "verify-email",
+  kind: "reset-password" | "verify-email" | "invite",
 ): Promise<string> {
   const link = new RegExp(`/${kind}#token=([A-Za-z0-9_-]+)`);
   let token = "";

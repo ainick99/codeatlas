@@ -11,6 +11,10 @@ export function canWrite(role: Role | undefined): boolean {
   return role === "owner" || role === "admin" || role === "member";
 }
 
+export function canManageMembers(role: Role | undefined): boolean {
+  return role === "owner" || role === "admin";
+}
+
 export function useRouteIds() {
   const params = useParams<{ workspaceId?: string; projectId?: string; snapshotId?: string }>();
   return {

@@ -17,6 +17,7 @@ from codeatlas.api.routes import (
     documents,
     github,
     health,
+    invitations,
     jobs,
     projects,
     snapshots,
@@ -77,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         documents,
         ai,
         github,
+        invitations,
     ):
         app.include_router(module.router)
     document_error_responses(app)

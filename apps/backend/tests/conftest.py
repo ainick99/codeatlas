@@ -307,7 +307,7 @@ def make_client(app: FastAPI) -> Iterator[ClientFactory]:
 
 
 def add_member(engine: Engine, workspace_id: uuid.UUID, user_id: uuid.UUID, role: str) -> None:
-    """Invitations arrive in Milestone 10; until then tests add memberships directly."""
+    """Adds a membership directly; test_invitations_api.py covers joining by invitation."""
     with engine.begin() as connection:
         connection.execute(
             text(

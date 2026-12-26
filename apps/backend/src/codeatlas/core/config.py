@@ -82,6 +82,7 @@ class Settings(BaseSettings):
     # Account recovery and email verification.
     password_reset_ttl_minutes: int = Field(default=30, ge=5, le=240)
     email_verification_ttl_hours: int = Field(default=24, ge=1, le=168)
+    invitation_ttl_days: int = Field(default=7, ge=1, le=30)
 
     # Outgoing email (Mailpit in development).
     smtp_host: str = "localhost"

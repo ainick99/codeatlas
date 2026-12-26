@@ -38,6 +38,7 @@ TENANT_TABLES = (
     "github_connections",
     "github_pull_requests",
     "github_link_states",
+    "invitations",
 )
 
 ORG = "/api/v1/orgs/{workspace_id}"
@@ -55,6 +56,9 @@ REQUESTS: dict[tuple[str, str], dict[str, Any]] = {
     ("GET", ORG + "/members"): {},
     ("PATCH", ORG + "/members/{user_id}"): {"json": {"role": "viewer"}},
     ("DELETE", ORG + "/members/{user_id}"): {},
+    ("GET", ORG + "/invitations"): {},
+    ("POST", ORG + "/invitations"): {"json": {"email": "new@example.test", "role": "viewer"}},
+    ("DELETE", ORG + "/invitations/{invitation_id}"): {},
     ("GET", ORG + "/projects"): {},
     ("POST", ORG + "/projects"): {"json": {"name": "Intruder"}},
     ("GET", PROJECT): {},
@@ -191,6 +195,7 @@ def request_for(
         "symbol_id": rows.symbol_id,
         "document_id": rows.document_id,
         "installation_id": uuid.UUID(int=1),
+        "invitation_id": uuid.UUID(int=1),
         "number": 1,
     }
     url = path.format(**names)
