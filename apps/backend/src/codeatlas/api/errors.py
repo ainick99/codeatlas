@@ -6,6 +6,7 @@ report where and why a value was rejected, but never echo the submitted value ba
 
 import copy
 import json
+import logging
 from http import HTTPStatus
 from typing import Any
 
@@ -13,7 +14,9 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import ClientDisconnect
 
 from codeatlas.core.errors import (
     ConflictError,
@@ -34,6 +37,8 @@ from codeatlas.core.errors import (
     ValidationFailedError,
 )
 from codeatlas.core.request_context import request_id_var
+
+logger = logging.getLogger("codeatlas.api.errors")
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 
@@ -175,6 +180,17 @@ async def _handle_domain_error(_: Request, exc: Exception) -> JSONResponse:
     return response
 
 
+async def _handle_unstorable_value(_: Request, exc: Exception) -> JSONResponse:
+    """NUL characters, lone surrogates and out-of-range numbers: the request's fault, not ours."""
+    logger.warning("refused a value that can't be stored", extra={"error_type": type(exc).__name__})
+    return problem_response(422, detail="The request contains a value that can't be used.")
+
+
+async def _handle_disconnect(_: Request, _exc: Exception) -> JSONResponse:
+    """The client went away while sending its body: nobody reads this, but it's no server error."""
+    return problem_response(400, detail="The connection closed before the body arrived.")
+
+
 async def _handle_api_error(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, ApiError):  # pragma: no cover - registration guarantees it
         raise exc
@@ -186,6 +202,9 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
     app.add_exception_handler(DomainError, _handle_domain_error)
     app.add_exception_handler(ApiError, _handle_api_error)
+    app.add_exception_handler(ClientDisconnect, _handle_disconnect)
+    app.add_exception_handler(DataError, _handle_unstorable_value)
+    app.add_exception_handler(UnicodeEncodeError, _handle_unstorable_value)
 
 
 # ------------------------------------------------------------------ OpenAPI documentation

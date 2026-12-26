@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, func, text
+from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, Index, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from codeatlas.db.base import Base
@@ -85,6 +85,7 @@ class EmailVerificationToken(Base):
 class EmailKind(StrEnum):
     PASSWORD_RESET = "password_reset"  # noqa: S105 - an email kind, not a password
     EMAIL_VERIFICATION = "email_verification"
+    WORKSPACE_INVITATION = "workspace_invitation"
 
 
 class EmailStatus(StrEnum):
@@ -97,13 +98,28 @@ class EmailStatus(StrEnum):
 class EmailOutbox(Base):
     """Emails waiting to be sent by the worker.
 
-    Rows hold no tokens: the worker creates the reset or verification token at send time, so a
-    raw token only ever exists in memory and in the email itself.
+    Rows hold no tokens: the worker creates the token at send time, so a raw token only ever
+    exists in memory and in the email itself. For an invitation, ``user_id`` is the inviter and the
+    recipient's address stays on the invitation; deleting that deletes the unsent email too.
     """
 
     __tablename__ = "email_outbox"
     __table_args__ = (
-        CheckConstraint("kind IN ('password_reset', 'email_verification')", name="kind_allowed"),
+        CheckConstraint(
+            "kind IN ('password_reset', 'email_verification', 'workspace_invitation')",
+            name="kind_allowed",
+        ),
+        CheckConstraint(
+            "num_nonnulls(invitation_workspace_id, invitation_id)"
+            " = CASE WHEN kind = 'workspace_invitation' THEN 2 ELSE 0 END",
+            name="invitation_present",
+        ),
+        ForeignKeyConstraint(
+            ["invitation_workspace_id", "invitation_id"],
+            ["invitations.organization_id", "invitations.id"],
+            name="fk_email_outbox_invitation",
+            ondelete="CASCADE",
+        ),
         CheckConstraint(
             "status IN ('pending', 'sent', 'skipped', 'failed')", name="status_allowed"
         ),
@@ -122,6 +138,8 @@ class EmailOutbox(Base):
     last_error_code: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     sent_at: Mapped[datetime | None]
+    invitation_workspace_id: Mapped[uuid.UUID | None]
+    invitation_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
 
 
 class SecurityEvent(Base):

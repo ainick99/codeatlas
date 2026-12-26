@@ -16,6 +16,7 @@ import { ApiError, apiClient, call, type Schemas, setCsrfToken } from "./client"
 export type Session = Schemas["SessionOut"];
 export type Workspace = Schemas["WorkspaceOut"];
 export type Project = Schemas["ProjectOut"];
+export type Member = Schemas["MemberOut"];
 export type Snapshot = Schemas["SnapshotOut"];
 export type Job = Schemas["JobOut"];
 
@@ -82,6 +83,119 @@ export function useWorkspaces() {
   return useQuery({
     queryKey: ["workspaces"],
     queryFn: () => call(apiClient.GET("/api/v1/orgs")),
+  });
+}
+
+const inWorkspace = (workspaceId: string) => ({ params: { path: { workspace_id: workspaceId } } });
+
+export function useMembers(workspaceId: string) {
+  return useQuery({
+    queryKey: ["members", workspaceId],
+    queryFn: () =>
+      call(apiClient.GET("/api/v1/orgs/{workspace_id}/members", inWorkspace(workspaceId))),
+  });
+}
+
+/** Refetches members and workspaces: changing or removing yourself changes your own role. */
+function useMembersChanged(workspaceId: string) {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: ["members", workspaceId] });
+    void client.invalidateQueries({ queryKey: ["workspaces"] });
+  };
+}
+
+export function useChangeMemberRole(workspaceId: string) {
+  const changed = useMembersChanged(workspaceId);
+  return useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: Member["role"] }) =>
+      call(
+        apiClient.PATCH("/api/v1/orgs/{workspace_id}/members/{user_id}", {
+          params: { path: { workspace_id: workspaceId, user_id: userId } },
+          body: { role },
+        }),
+      ),
+    onSuccess: changed,
+  });
+}
+
+export function useRemoveMember(workspaceId: string) {
+  const changed = useMembersChanged(workspaceId);
+  return useMutation({
+    mutationFn: (userId: string) =>
+      call(
+        apiClient.DELETE("/api/v1/orgs/{workspace_id}/members/{user_id}", {
+          params: { path: { workspace_id: workspaceId, user_id: userId } },
+        }),
+      ),
+    onSuccess: changed,
+  });
+}
+
+export function useInvitations(workspaceId: string) {
+  return useQuery({
+    queryKey: ["invitations", workspaceId],
+    queryFn: () =>
+      call(apiClient.GET("/api/v1/orgs/{workspace_id}/invitations", inWorkspace(workspaceId))),
+  });
+}
+
+/** Invites an address, or sends its open invitation again with a new link. */
+export function useInvite(workspaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["InvitationIn"]) =>
+      call(
+        apiClient.POST("/api/v1/orgs/{workspace_id}/invitations", {
+          ...inWorkspace(workspaceId),
+          body,
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["invitations", workspaceId] }),
+  });
+}
+
+export function useRevokeInvitation(workspaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      call(
+        apiClient.DELETE("/api/v1/orgs/{workspace_id}/invitations/{invitation_id}", {
+          params: { path: { workspace_id: workspaceId, invitation_id: invitationId } },
+        }),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: ["invitations", workspaceId] }),
+  });
+}
+
+/**
+ * What the emailed link invites the signed-in user to. The token is returned with it, so joining
+ * always uses the invitation that was shown, even if the URL fragment changed since.
+ */
+export function useInvitationPreview(readToken: () => string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["invitation"],
+    queryFn: async () => {
+      const token = readToken();
+      const preview = await call(
+        apiClient.POST("/api/v1/invitations/preview", { body: { token } }),
+      );
+      return { ...preview, token };
+    },
+    enabled,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useAcceptInvitation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) =>
+      call(apiClient.POST("/api/v1/invitations/accept", { body: { token } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["workspaces"] }),
   });
 }
 

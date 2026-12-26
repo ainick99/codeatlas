@@ -96,6 +96,9 @@ uninstalling or suspending the app is noticed at once.
    GitHub**: choose the account and the repositories the app may read.
 2. Back in Settings, **Link GitHub**. GitHub asks you to authorize the app; CodeAtlas then links
    the installations you can access. Your GitHub user token is discarded straight away.
+   Only repositories that *you* can access on GitHub are offered to the workspace, even if the app is
+   installed on more. Link again after gaining access to others; an installation linked before
+   Milestone 11 has to be linked again.
 3. In a project, choose a repository and **Import from GitHub**. The latest commit on the default
    branch is downloaded as an archive and analyzed like an upload.
 4. Pull requests appear in the project's GitHub card; each one shows its changed files and the

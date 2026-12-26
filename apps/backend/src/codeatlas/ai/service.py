@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import case, func, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from codeatlas.ai.contracts import (
@@ -190,8 +191,11 @@ def update_settings(
         )
     row = _settings_row(db, organization_id)
     if row is None:
-        row = AiSettings(organization_id=organization_id)
-        db.add(row)
+        # Two owners (or two clicks) may get here at once: the second waits and updates the row.
+        db.execute(
+            insert(AiSettings).values(organization_id=organization_id).on_conflict_do_nothing()
+        )
+        row = db.get_one(AiSettings, organization_id)
     was_enabled = row.enabled
     row.enabled = enabled
     row.monthly_token_budget = monthly_token_budget

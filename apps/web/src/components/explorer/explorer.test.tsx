@@ -28,6 +28,50 @@ const TREE: Record<string, ReturnType<typeof entry>[]> = {
   "src/lib": [entry("file", "src/lib/util.ts")],
 };
 
+describe("a file name with a right-to-left override", () => {
+  const SPOOFED = "invoice\u202Esj.exe"; // displayed as "invoiceexe.js"
+  const SHOWN = "invoice[U+202E]sj.exe";
+
+  it("shows the hidden character in the tree and to screen readers", async () => {
+    stubApi(() => ({
+      body: { directory: {}, entries: [entry("file", SPOOFED)], next_cursor: null },
+    }));
+    const chosen = vi.fn();
+    renderWithQueries(<FileTree path={PATH} selectedFile={null} onSelectFile={chosen} />);
+
+    const item = await screen.findByRole("treeitem", { name: SHOWN });
+    expect(item).toHaveTextContent(SHOWN);
+
+    // Only the display changes: the real path is still what gets opened.
+    await userEvent.click(screen.getByText(SHOWN));
+    expect(chosen).toHaveBeenCalledWith(expect.objectContaining({ path: SPOOFED }));
+  });
+
+  it("shows it in the graph's diagram and list", () => {
+    const node = {
+      id: `file:${SPOOFED}`,
+      kind: "file",
+      label: SPOOFED,
+      path: `src/${SPOOFED}`,
+      file_id: "f1",
+      language: null,
+      status: "analyzed",
+      metrics: { fan_in: 0, fan_out: 0 },
+    };
+    const graph = {
+      level: "file",
+      nodes: [node],
+      edges: [],
+      counts: { nodes: 1, edges: 0 },
+    } as unknown as Schemas["GraphOut"];
+
+    expect(toElements(graph).map((element) => element.data.label)).toContain(SHOWN);
+    renderWithQueries(<GraphList graph={graph} selected={node.id} onSelect={vi.fn()} />);
+    expect(screen.getByRole("button", { name: `src/${SHOWN}` })).toBeVisible();
+    expect(screen.getByRole("table", { name: `Edges of src/${SHOWN}` })).toBeVisible();
+  });
+});
+
 describe("FileTree", () => {
   it("is a keyboard-operable tree that loads folders when opened", async () => {
     const calls = stubApi((url) =>

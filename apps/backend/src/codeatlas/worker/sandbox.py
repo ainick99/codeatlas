@@ -7,6 +7,7 @@ deadline on every platform, calls back between waits so the job's lease and prog
 stop it. The child's output streams are discarded: they could echo untrusted content into logs.
 """
 
+import contextlib
 import json
 import os
 import signal
@@ -75,12 +76,11 @@ def read_progress(output: Path) -> Progress | None:
 
 
 def _stop(process: subprocess.Popen[bytes]) -> None:
-    if process.poll() is not None:
-        return
     if sys.platform == "win32":
         process.kill()
-    else:
-        os.killpg(process.pid, signal.SIGKILL)
+    else:  # the whole group, even after a normal exit: nothing the child started may outlive it
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
     process.wait()
 
 

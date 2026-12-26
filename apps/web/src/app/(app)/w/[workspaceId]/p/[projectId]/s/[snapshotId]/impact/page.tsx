@@ -13,7 +13,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { useGraph, useImpact } from "@/lib/api/queries";
-import { plural } from "@/lib/format";
+import { plural, revealHidden } from "@/lib/format";
 
 function ImpactView() {
   const router = useRouter();
@@ -115,7 +115,7 @@ function ImpactView() {
                     href={fileHref(base, target.id)}
                     className="font-mono underline-offset-2 hover:underline"
                   >
-                    {target.path}
+                    {revealHidden(target.path)}
                   </Link>
                 ))}{" "}
                 affects {plural(impact.data.dependents.length, "file")}
@@ -165,12 +165,12 @@ function ImpactView() {
                             href={fileHref(base, dependent.file.id)}
                             className="font-mono text-[13px] text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-300"
                           >
-                            {dependent.file.path}
+                            {revealHidden(dependent.file.path)}
                           </Link>
                         </th>
                         <td className="py-1.5 pr-4 tabular-nums">{dependent.distance}</td>
                         <td className="py-1.5 font-mono text-xs text-slate-600 dark:text-slate-400">
-                          {dependent.via.join(" → ")}
+                          {revealHidden(dependent.via.join(" → "))}
                         </td>
                       </tr>
                     ))}

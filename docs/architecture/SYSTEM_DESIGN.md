@@ -322,8 +322,9 @@ RETURNING *;
 | `generate_document` | workspace | transient only | Deterministic; quick |
 | `ai_explain` | workspace | transient only, max 2 | Only when AI is enabled (M8) |
 | `purge_project`, `purge_workspace` | workspace | yes | Deletes rows and blobs after soft delete |
-| `prune_retention` | system | yes | Expired archives, old snapshots, expired tokens and sessions |
-| email delivery | per user | yes, max 5 | Separate `email_outbox` table processed by the same worker loop, because emails belong to users, not workspaces |
+| `expire_archive` | workspace | yes | One per upload, 7 days after its analysis |
+| retention | system | hourly, not a queued job | Expired sessions, tokens, events, emails, invitations and usage records ([DATA_MODEL §8](DATA_MODEL.md#8-retention-and-deletion)) |
+| email delivery | per user | yes, max 5 | Separate `email_outbox` table processed by the same worker loop, because most emails belong to users, not workspaces; an invitation is read in its own workspace's context ([ADR-0021](decisions/0021-workspace-invitations.md)) |
 
 ## 8. API design
 

@@ -3,9 +3,10 @@
 Turn an unfamiliar repository into an explorable, searchable map, built from static evidence and
 never by running the code.
 
-> **Status: Milestone 9 of 15 — GitHub integration.** Upload a ZIP or import a repository from
+> **Status: Milestone 11 of 15 — security review.** Upload a ZIP or import a repository from
 > GitHub, explore it in the browser, generate documentation from the analysis and see what a pull
-> request affects. Teams and billing, and deployment arrive in later milestones. Progress, decisions and verification evidence are tracked in
+> request affects. Teams work by email invitation; billing is postponed, and
+> deployment arrives in a later milestone. Progress, decisions and verification evidence are tracked in
 > [`docs/BUILD_STATUS.md`](docs/BUILD_STATUS.md).
 
 ## What the product will do
@@ -22,7 +23,7 @@ Details: [product requirements](docs/product/PRD.md).
 | Area | Implemented so far (Milestones 2–9) |
 |---|---|
 | Web app | Next.js 16 product interface on the real API: landing page, sign-up, sign-in and account recovery; workspace switcher; projects; ZIP upload with checks, progress and analysis status; per-analysis overview, keyboard-navigable file tree and source view, symbol search and detail, interactive dependency graph with an accessible list view, change impact and diagnostics; generated documentation with Markdown and JSON export; optional AI explanations behind a disclosure; loading, empty, error and permission states; a nonce-based Content Security Policy |
-| API | FastAPI with health and readiness checks, request IDs, problem+json errors, security headers, structured logs; accounts (sign-up, sign-in, sessions, password change, reset and email verification), workspaces, members and roles; projects, ZIP uploads and jobs; snapshot exploration (file tree, module and symbol detail, source view, symbol search, dependency graph and change impact) ([endpoints](docs/api/README.md)) |
+| API | FastAPI with health and readiness checks, request IDs, problem+json errors, security headers, structured logs; accounts (sign-up, sign-in, sessions, password change, reset and email verification), workspaces, members, roles and email invitations; projects, ZIP uploads and jobs; snapshot exploration (file tree, module and symbol detail, source view, symbol search, dependency graph and change impact) ([endpoints](docs/api/README.md)) |
 | Security | Argon2id passwords with a NIST-style policy, server-side sessions in `HttpOnly` cookies, CSRF tokens plus Fetch Metadata checks, rate limits in PostgreSQL, security and audit events, tenant isolation enforced by the API and by forced row-level security, least-privilege database roles |
 | Database | PostgreSQL 18 with Alembic migrations, applied by a one-off `migrate` container |
 | Projects and ingestion | Projects, ZIP uploads streamed under a size limit with idempotent retries, two lines of archive checks against traversal, bombs, links, lying headers and malformed archives, archive retention and purges |

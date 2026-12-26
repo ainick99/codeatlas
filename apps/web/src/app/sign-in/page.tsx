@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/states";
 import { useSignIn } from "@/lib/api/queries";
-import { safeNext } from "@/lib/format";
+import { safeNext, withFragment } from "@/lib/format";
 import { describeError } from "@/lib/messages";
 
 function SignInForm() {
@@ -21,7 +21,7 @@ function SignInForm() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    signIn.mutate({ email, password }, { onSuccess: () => router.replace(next) });
+    signIn.mutate({ email, password }, { onSuccess: () => router.replace(withFragment(next)) });
   }
 
   return (

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { useTree } from "@/lib/api/queries";
+import { revealHidden } from "@/lib/format";
 
 /**
  * Finds a file's ID from its path (documents cite paths, which stay the same across analyses),
@@ -34,7 +35,7 @@ export function ResolvePath({
   if (!match && tree.data && !tree.hasNextPage) {
     return (
       <EmptyState title="File not found">
-        <span className="font-mono">{filePath}</span> isn&apos;t in this analysis.
+        <span className="font-mono">{revealHidden(filePath)}</span> isn&apos;t in this analysis.
       </EmptyState>
     );
   }

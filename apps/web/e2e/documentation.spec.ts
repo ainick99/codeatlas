@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-import { callApi, signUp, uniqueEmail, uploadArchive } from "./support/api";
+import { callApi, expectFitsWidth, signUp, uniqueEmail, uploadArchive } from "./support/api";
 import { storedZip } from "./support/zip";
 
 // Documentation from the index (PRD J6, FR-DOC-1) with no AI provider configured, which is how
@@ -75,6 +75,10 @@ test("members generate documentation from the index and export it", async ({ pag
     document.getByRole("table", { name: "Imports that could not be resolved" }),
   ).toContainText("./nowhere");
   await expectAccessible(page, "the documentation");
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expectFitsWidth(page, "the documentation on a phone");
+  if (desktop) await page.setViewportSize(desktop);
 
   // Export: a Markdown download with the same title.
   const href = await page.getByRole("link", { name: "Markdown" }).getAttribute("href");

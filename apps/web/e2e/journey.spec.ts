@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-import { PASSWORD, uniqueEmail } from "./support/api";
+import { expectFitsWidth, PASSWORD, uniqueEmail } from "./support/api";
 import { storedZip } from "./support/zip";
 
 // The primary user journey through the real interface (Milestone 7): sign up, create a project,
@@ -33,6 +33,9 @@ const ARCHIVE = storedZip({
     "}",
     "",
   ].join("\n"),
+  // A path far wider than a phone, for the lists that rank files.
+  "demo/packages/customer-notification-preferences/src/notification-preferences-repository.ts":
+    "export const channels = 3;\n",
 });
 
 /** Fails on serious or critical WCAG A/AA violations, listing what and where. */
@@ -45,19 +48,6 @@ async function expectAccessible(page: Page, name: string) {
       nodes: violation.nodes.map((node) => node.target.join(" ")),
     }));
   expect(blocking, `accessibility violations on ${name}`).toEqual([]);
-}
-
-/** Fails if anything sticks out past the screen edge, outside boxes that scroll on their own. */
-async function expectFitsWidth(page: Page, name: string) {
-  await page.waitForLoadState("networkidle");
-  const tooWide = await page.evaluate(() =>
-    [...document.querySelectorAll("body *")]
-      .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1)
-      .filter((element) => !element.parentElement?.closest("[class*=overflow-]"))
-      .slice(0, 5)
-      .map((element) => `${element.tagName} ${element.getAttribute("class") ?? ""}`.trim()),
-  );
-  expect(tooWide, `${name} is wider than the screen`).toEqual([]);
 }
 
 async function signUpThroughTheForm(page: Page, label: string) {

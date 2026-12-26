@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session, SessionTransaction, sessionmaker
 _CONTEXT_KEY = "codeatlas.rls_context"
 _SET_CONTEXT = text(
     "SELECT set_config('app.user_id', :user_id, true), set_config('app.org_id', :org_id, true),"
-    " set_config('app.github_installation_id', :github_installation_id, true)"
+    " set_config('app.github_installation_id', :github_installation_id, true),"
+    " set_config('app.invitation_token_hash', :invitation_token_hash, true)"
 )
 
 
@@ -26,6 +27,9 @@ class RlsContext:
     # Only while the worker handles a verified GitHub webhook: lets it find the workspaces linked to
     # that installation (migration 0006), and nothing else across workspaces.
     github_installation_id: int | None = None
+    # Only while someone opens an invitation: shows the API the one row with this token hash
+    # (migration 0007), before the person is a member of its workspace.
+    invitation_token_hash: bytes | None = None
 
 
 def _apply(connection: Connection, context: RlsContext) -> None:
@@ -36,6 +40,9 @@ def _apply(connection: Connection, context: RlsContext) -> None:
             "org_id": str(context.org_id) if context.org_id else "",
             "github_installation_id": (
                 str(context.github_installation_id) if context.github_installation_id else ""
+            ),
+            "invitation_token_hash": (
+                context.invitation_token_hash.hex() if context.invitation_token_hash else ""
             ),
         },
     )

@@ -1,6 +1,9 @@
 # ADR-0020: GitHub integration through a read-only GitHub App, archives and signed webhooks
 
 - **Status:** Accepted — approved by the owner on 2026-12-17 (proposed in Milestone 9).
+- **Amendment (approved by the owner on 2026-12-26, proposed in Milestone 11):** linking also records which of
+  the installation's repositories the linking user can access, and only those can be listed or
+  connected ([SR-01](../../security/SECURITY_REVIEW.md)).
 - **Date:** 2026-12-16
 
 ## Context

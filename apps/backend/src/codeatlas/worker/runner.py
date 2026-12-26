@@ -36,6 +36,7 @@ from codeatlas.worker.jobs import (
     PermanentJobError,
     TransientJobError,
 )
+from codeatlas.worker.retention import delete_expired
 
 logger = logging.getLogger("codeatlas.worker")
 
@@ -43,6 +44,7 @@ MAX_RETRY_DELAY_SECONDS = 30.0
 REAP_EVERY_SECONDS = 15.0
 REAP_BATCH = 20
 SWEEP_EVERY_SECONDS = 600.0
+RETENTION_EVERY_SECONDS = 3600.0
 WORKER_LOST = "The worker running this job stopped responding."
 
 
@@ -69,6 +71,7 @@ class Worker:
         self._stop = threading.Event()
         self._next_reap = 0.0
         self._next_sweep = 0.0
+        self._next_retention = 0.0
         self.ready = threading.Event()  # set once the database answered and the loop started
 
     def request_stop(self) -> None:
@@ -123,6 +126,11 @@ class Worker:
             self._next_sweep = now + SWEEP_EVERY_SECONDS
             age = self._settings.analysis_timeout_seconds + 3600  # longer than any job can run
             sweep_stale(self._settings.work_root.resolve(), older_than_seconds=age)
+        if now >= self._next_retention:
+            self._next_retention = now + RETENTION_EVERY_SECONDS
+            deleted = delete_expired(self._engine)
+            if deleted:
+                logger.info("deleted expired rows: %s", deleted)
         job = self.claim()
         if job is None:
             return False

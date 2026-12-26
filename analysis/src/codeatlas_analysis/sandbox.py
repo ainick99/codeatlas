@@ -31,7 +31,7 @@ PROGRESS_EVERY = 200
 
 
 def apply_resource_limits(cpu_seconds: int, memory_bytes: int) -> None:
-    """Lower CPU time, address space, output size, open files and core dumps (Linux only:
+    """Lower CPU time, address space, output size, open files, processes and core dumps (Linux only:
     Windows development hosts rely on the worker's wall-clock timeout)."""
     if sys.platform != "win32":
         import resource
@@ -42,6 +42,7 @@ def apply_resource_limits(cpu_seconds: int, memory_bytes: int) -> None:
             resource.RLIMIT_AS: memory_bytes,
             resource.RLIMIT_FSIZE: OUTPUT_LIMIT_BYTES,
             resource.RLIMIT_NOFILE: OPEN_FILES_LIMIT,
+            resource.RLIMIT_NPROC: 0,  # no new processes or threads: the analysis needs none
         }
         for which, value in wanted.items():
             _, hard = resource.getrlimit(which)

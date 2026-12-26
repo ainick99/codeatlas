@@ -1,6 +1,6 @@
 """Email outbox: requests enqueue a row; the worker creates the token and sends the message.
 
-Raw reset and verification tokens therefore exist only in the worker's memory and in the email
+Raw tokens therefore exist only in the worker's memory and in the email
 (never in the database), and API response times don't depend on SMTP (threat model T-AUTH-5).
 Each row is claimed with FOR UPDATE SKIP LOCKED. Token creation and sending happen inside a
 savepoint, so a failed send leaves no usable token behind while the retry bookkeeping commits.
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from codeatlas.core.clock import utcnow
 from codeatlas.core.config import Settings
+from codeatlas.db.session import RlsContext, set_rls_context
 from codeatlas.email.sender import DELIVERY_ERRORS, EmailSender
 from codeatlas.identity.models import (
     EmailKind,
@@ -26,6 +27,7 @@ from codeatlas.identity.models import (
     User,
 )
 from codeatlas.identity.tokens import new_token
+from codeatlas.tenancy.models import Invitation
 
 RETRY_BACKOFF_SECONDS = (30, 120, 480, 1800)
 
@@ -108,6 +110,37 @@ def _verification_message(db: Session, user: User, settings: Settings) -> EmailM
     return message
 
 
+def _open_invitation(db: Session, item: EmailOutbox) -> Invitation | None:
+    """The invitation to send, read inside its own workspace's row-level security context."""
+    set_rls_context(db, RlsContext(org_id=item.invitation_workspace_id))
+    return db.scalar(
+        select(Invitation).where(
+            Invitation.id == item.invitation_id, Invitation.expires_at > utcnow()
+        )
+    )
+
+
+def _invitation_message(
+    db: Session, inviter: User, invitation: Invitation, settings: Settings
+) -> EmailMessage:
+    raw, invitation.token_hash = new_token()
+    db.flush()
+    message = EmailMessage()
+    message["Subject"] = "You're invited to a CodeAtlas workspace"
+    # The worker can't read workspace names (it never needs to know who belongs where); the
+    # page behind the link shows the name.
+    message.set_content(
+        f"Hi,\n\n{inviter.display_name} ({inviter.email}) invited you to a CodeAtlas workspace as "
+        f"{'an' if invitation.role in ('owner', 'admin') else 'a'} {invitation.role}. To see the "
+        "invitation and accept it, open this link and sign in, or create an account, with this "
+        "email address:\n\n"
+        f"{_link(settings, 'invite', raw)}\n\n"
+        f"The link works until {invitation.expires_at:%d %B %Y}. If you don't know the sender, "
+        "ignore this email.\n"
+    )
+    return message
+
+
 def _process_one(
     session_factory: sessionmaker[Session], sender: EmailSender, settings: Settings
 ) -> str | None:
@@ -129,15 +162,23 @@ def _process_one(
         ):
             item.status = EmailStatus.SKIPPED
             return "skipped"
+        invitation = None
+        if item.kind == EmailKind.WORKSPACE_INVITATION:
+            invitation = _open_invitation(db, item)
+            if invitation is None:
+                item.status = EmailStatus.SKIPPED
+                return "skipped"
         item.attempts += 1
         try:
             with db.begin_nested():
-                if item.kind == EmailKind.PASSWORD_RESET:
+                if invitation is not None:
+                    message = _invitation_message(db, user, invitation, settings)
+                elif item.kind == EmailKind.PASSWORD_RESET:
                     message = _password_reset_message(db, user, settings)
                 else:
                     message = _verification_message(db, user, settings)
                 message["From"] = settings.smtp_from
-                message["To"] = user.email
+                message["To"] = user.email if invitation is None else invitation.email
                 sender.send(message)
         except DELIVERY_ERRORS as exc:
             item.last_error_code = type(exc).__name__[:64]

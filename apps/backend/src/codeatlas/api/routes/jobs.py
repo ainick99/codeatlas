@@ -8,7 +8,14 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from codeatlas.api.deps import AppSettings, DbSession, Workspace
+from codeatlas.api.deps import (
+    AppSettings,
+    DbSession,
+    Identity,
+    Meta,
+    Workspace,
+    enforce_hourly_limit,
+)
 from codeatlas.api.errors import error_responses
 from codeatlas.jobs import service
 from codeatlas.jobs.models import Job
@@ -61,6 +68,8 @@ class JobOut(BaseModel):
         )
 
 
+RETRIES_PER_USER_PER_HOUR = 20  # each may run an analysis for as long as an upload does
+
 router = APIRouter(prefix="/api/v1/orgs/{workspace_id}", tags=["jobs"])
 
 
@@ -74,6 +83,9 @@ def cancel_job(job_id: UUID, access: Workspace, db: DbSession, settings: AppSett
     return JobOut.of(service.cancel_job(db, access, job_id, settings=settings))
 
 
-@router.post("/jobs/{job_id}/retry", responses=error_responses(401, 403, 404, 409))
-def retry_job(job_id: UUID, access: Workspace, db: DbSession) -> JobOut:
+@router.post("/jobs/{job_id}/retry", responses=error_responses(401, 403, 404, 409, 429))
+def retry_job(
+    job_id: UUID, access: Workspace, db: DbSession, identity: Identity, meta: Meta
+) -> JobOut:
+    enforce_hourly_limit(identity, meta, access.user_id, "retry:user", RETRIES_PER_USER_PER_HOUR)
     return JobOut.of(service.retry_job(db, access, job_id))

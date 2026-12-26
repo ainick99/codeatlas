@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import PullRequestPage from "@/app/(app)/w/[workspaceId]/p/[projectId]/pulls/[number]/page";
 import { renderWithQueries, stubApi } from "@/test-utils";
 
 import { GitHubSettings } from "./github-settings";
@@ -9,6 +10,7 @@ import { ProjectGitHub } from "./project-github";
 const search = { value: "" };
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search.value),
+  useParams: () => ({ workspaceId: WS, projectId: PATH.project_id, number: "7" }),
 }));
 
 const WS = "11111111-1111-1111-1111-111111111111";
@@ -140,7 +142,7 @@ describe("ProjectGitHub", () => {
             items: [
               {
                 number: 7,
-                title: "Use add in the report",
+                title: "Use add\u202E in the report",
                 author_login: "octocat",
                 state: "open",
                 base_ref: "main",
@@ -163,13 +165,67 @@ describe("ProjectGitHub", () => {
     expect(await screen.findByText("Import failed")).toBeInTheDocument();
     expect(screen.getByText(/larger than the upload limit/)).toBeInTheDocument();
     expect(screen.getByText("1111111")).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /#7 Use add in the report/ })).toHaveAttribute(
-      "href",
-      "/p/pulls/7",
-    );
+    expect(
+      await screen.findByRole("link", { name: /#7 Use add\[U\+202E\] in the report/ }),
+    ).toHaveAttribute("href", "/p/pulls/7");
     // Viewers see the status but can't change or sync it.
     expect(
       screen.queryByRole("button", { name: /import the latest commit/i }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("PullRequestPage", () => {
+  // Anyone can open a pull request on a public repository, so all of this is a stranger's choice.
+  it("shows hidden characters in titles, branches and paths", async () => {
+    const hide = (name: string) => name.replace("*", "\u202E");
+    stubApi((url) => {
+      if (url.pathname.endsWith("/orgs"))
+        return { body: [{ id: WS, name: "Acme", role: "viewer" }] };
+      if (!url.pathname.endsWith("/pull-requests/7")) return undefined;
+      return {
+        body: {
+          pull_request: {
+            number: 7,
+            title: hide("Fix*typo"),
+            author_login: "octocat",
+            state: "open",
+            base_ref: "main",
+            head_ref: hide("patch*1"),
+            head_sha: "2".repeat(40),
+            status: "imported",
+            error_code: null,
+            snapshot_id: "55555555-5555-5555-5555-555555555555",
+            changed_files_total: 1,
+            updated_at: "2026-12-15T10:00:00Z",
+          },
+          changed_files: [
+            { path: hide("src/a*b.ts"), status: "renamed", previous_path: hide("src/old*b.ts") },
+          ],
+          changed_files_truncated: false,
+          snapshot_status: "ready",
+          analyzed_files: [{ id: "f1", path: hide("src/a*b.ts") }],
+          targets_truncated: false,
+          impact_ready: true,
+          dependents: [
+            {
+              file: { id: "f2", path: hide("src/user*c.ts") },
+              distance: 1,
+              via: [hide("src/a*b.ts")],
+            },
+          ],
+          impact_truncated: false,
+          completeness: "complete_for_static_imports",
+          reasons: [],
+        },
+      };
+    });
+    const { container } = renderWithQueries(<PullRequestPage />);
+
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Fix[U+202E]typo");
+    expect(screen.getByRole("link", { name: "src/user[U+202E]c.ts" })).toBeVisible();
+    expect(container).toHaveTextContent("patch[U+202E]1");
+    expect(container).toHaveTextContent("from src/old[U+202E]b.ts");
+    expect(container.textContent).not.toContain("\u202E");
   });
 });

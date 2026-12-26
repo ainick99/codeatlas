@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { ErrorState, LoadingState, Notice } from "@/components/ui/states";
 import { useFileContent } from "@/lib/api/queries";
+import { revealHidden } from "@/lib/format";
 
 const REASONS: Record<string, string> = {
   not_stored: "The text of this file isn't stored.",
@@ -67,7 +68,7 @@ export function SourceView({
     <div className="max-h-[70vh] overflow-auto rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <ol
         ref={container}
-        aria-label={`Source of ${content.data.path}`}
+        aria-label={`Source of ${revealHidden(content.data.path)}`}
         className="min-w-max py-2 font-mono text-[13px] leading-5"
         onClick={(event) => {
           const line = (event.target as HTMLElement).closest<HTMLElement>("[data-number]")?.dataset

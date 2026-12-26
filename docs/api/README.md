@@ -67,6 +67,11 @@ Changing the password signs out every other session; resetting it signs out all 
 | `GET /api/v1/orgs/{workspace_id}/members` | Members with their roles (members only) | `200 MemberOut[]` |
 | `PATCH /api/v1/orgs/{workspace_id}/members/{user_id}` | Change a member's role (admins; owners for anything involving the owner role) | `200 MemberOut` |
 | `DELETE /api/v1/orgs/{workspace_id}/members/{user_id}` | Remove a member (admins; owners for owners), or leave the workspace | `204` |
+| `GET /api/v1/orgs/{workspace_id}/invitations` | Open invitations, expired ones included (admins) | `200 InvitationOut[]` |
+| `POST /api/v1/orgs/{workspace_id}/invitations` | Invite an address with a role, or send its invitation again with a new link (admins; owners for the owner role); `409` `already_member` or `email_not_verified` | `201 InvitationOut` |
+| `DELETE /api/v1/orgs/{workspace_id}/invitations/{invitation_id}` | Revoke an invitation (admins; owners for the owner role) | `204` |
+| `POST /api/v1/invitations/preview` | What the emailed token invites the signed-in user to; `409 invitation_email_mismatch` for another account | `200 InvitationPreviewOut` |
+| `POST /api/v1/invitations/accept` | Join the workspace with the invited role; uses the token up | `200 WorkspaceOut` |
 | `GET /api/v1/orgs/{workspace_id}/projects` | Live projects with their latest snapshot | `200 ProjectOut[]` |
 | `POST /api/v1/orgs/{workspace_id}/projects` | Create a project (members) | `201 ProjectOut` |
 | `GET /api/v1/orgs/{workspace_id}/projects/{project_id}` | One project with its latest snapshot | `200 ProjectOut` |
@@ -248,6 +253,7 @@ Errors use RFC 9457 problem details (`application/problem+json`) with a stable `
 | 404 | `not_found` | Unknown resource, or one the user can't see |
 | 409 | `email_taken`, `last_owner`, `project_exists`, `job_not_cancellable`, `job_not_retryable`, `snapshot_not_ready`, `not_explainable` | Conflicts with the current state |
 | 409 | `ai_not_configured`, `ai_key_missing`, `ai_disabled`, `disclosure_outdated`, `ai_budget_exhausted` | AI explanations aren't available for this request; everything else keeps working |
+| 413 | `payload_too_large` | A JSON body over 1 MiB, or a webhook over 5 MiB |
 | 413 | `upload_too_large` | The upload is over 50 MiB (refused while it streams) |
 | 415 | `unsupported_media_type` | The upload isn't sent as `application/zip` |
 | 422 | `validation_error`, `weak_password`, `incorrect_password` | Invalid input; `weak_password` lists the policy problems, `incorrect_password` means the current password was wrong |

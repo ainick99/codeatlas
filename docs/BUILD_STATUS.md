@@ -83,17 +83,17 @@ API ([endpoints](api/README.md)) and in the browser.
 | R19 | A container run hung for about 3 hours while the machine slept (Docker's VM was suspended), then finished normally | Observed in Milestone 3 during migration autogeneration; no data affected. Long runs are watched and rerun if needed |
 | R20 | FastAPI 0.167 keeps included routers unflattened in `app.routes` | **Resolved:** the isolation meta-test reads workspace routes from the OpenAPI document |
 | R22 | The machine slept during a test run (as in R19); the run resumed and passed | Observed again in Milestone 4; nothing lost. Long runs are rerun or checked after resuming |
-| R23 | A crash inside tree-sitter's C code (memory corruption on crafted input) ends the sandbox child, so the whole analysis is retried and then fails, rather than skipping one file | Accepted by the owner on 2026-12-12 (§5): the child is isolated and limited (ADR-0010); isolating each file in its own process would multiply the cost. Revisit with the dedicated sandbox container in Milestone 11 |
+| R23 | A crash inside tree-sitter's C code (memory corruption on crafted input) ends the sandbox child, so the whole analysis is retried and then fails, rather than skipping one file | Accepted by the owner on 2026-12-12 (§5): the child is isolated and limited (ADR-0010); isolating each file in its own process would multiply the cost. Revisit with the dedicated sandbox container in Milestone 13 |
 | R24 | tree-sitter-typescript 0.23.2 rejects some valid TypeScript (seen: `import()` types in construct signatures of a `.d.ts`) | Mitigated: such files get `parse_error` with the symbols recovered, and the diagnostic names parser limits, not the user's code; documented in ANALYSIS §6. Revisit when a newer grammar is released |
 | R25 | Docker Desktop stopped during the Milestone 5 session (no processes left; cause unknown) | Restarted; the stack came back healthy with its data. Docker's disk image is still on C: |
-| R26 | If the worker stores a content blob and its transaction then fails, the file stays in storage without a row (an orphan), since storage and database can't commit together | Accepted: contents are deduplicated, so the next analysis of the same file reuses the key; a sweep of orphaned blobs comes with the retention jobs (Milestone 11) |
+| R26 | If the worker stores a content blob and its transaction then fails, the file stays in storage without a row (an orphan), since storage and database can't commit together | Accepted: contents are deduplicated, so the next analysis of the same file reuses the key; a sweep comes with the object storage work (Milestone 13) |
 | R27 | The Python suite grew to about 7 minutes (538 tests), mostly real sandbox runs in the snapshot and isolation tests | Accepted for now; the isolation fixture only analyzes for snapshot routes. Revisit with CI timings in Milestone 12 |
 | R28 | The Next.js dev server compiles each route on its first request, and `next build` (run by `pnpm check:web`) shares the `.next` folder, so a dev-server E2E run after a build recompiles every page and can outlast 5-second expectations | **Mitigated in Milestone 8:** local (non-CI) runs wait up to 15 seconds per assertion; CI keeps 5 seconds against the production build |
 | R30 | Python start-up inside the containers is slow because the source is read through the Windows bind mount: the worker's health check took about 12 seconds after Milestone 8 (limit 10) | **Mitigated:** `--check` imports only configuration and the database (about 8 seconds), the Anthropic SDK loads only when used, and the development health check allows 30 seconds |
 | R31 | The AI layer has not been run against the real Anthropic API: that costs money and needs the owner's key and approval | Accepted (owner, 2026-12-13): no key, no cost. The SDK request shape is tested over a mock transport and typed by mypy; explanation quality, real token counts and cost stay unverified, and the cost figures in privacy/AI.md stay estimates. Revisit if a deployment enables AI |
 | R32 | The GitHub integration hasn't been run against real GitHub: it needs the owner to register a GitHub App (free) and, for webhooks, a public URL | Open: tested against a fake GitHub that checks the JWT, PKCE, token permissions and headers; owner steps in [GITHUB.md](integrations/GITHUB.md) |
 | R33 | The E2E tests run in parallel against one worker, which takes jobs one at a time, so a test that waits for a job can time out when other tests' analyses are queued ahead of it | Open: seen once in Milestone 9 (documentation test; passed when rerun). Options for Milestone 12: a longer wait for job-backed steps, or two workers in the E2E stack |
-| R29 | The Content Security Policy still allows inline styles (`style-src 'unsafe-inline'`): React `style` attributes, Next.js and Cytoscape.js set them | Accepted for now (§5); scripts are nonce-only. Revisit with the security review (Milestone 11) |
+| R29 | The Content Security Policy still allows inline styles (`style-src 'unsafe-inline'`): React `style` attributes, Next.js and Cytoscape.js set them | Accepted for now (§5); scripts are nonce-only. Kept after the security review (Milestone 11) |
 | R21 | Migration `0001` was revised before its first commit, so a database built from an earlier draft no longer matches it | **Resolved locally:** the dev database was recreated. Rule added to DATA_MODEL §9: committed migrations are never edited |
 
 ## 4. Execution plan (gated milestones)
@@ -111,9 +111,35 @@ API ([endpoints](api/README.md)) and in the browser.
 | 8 | 8 | Deterministic documentation; optional AI layer | Mock-provider and no-provider tests | Done (approved and committed 2026-12-13) |
 | — | — | Stability gate: ZIP-based product works end to end | E2E journey green | Passed (Milestones 7–8 E2E) |
 | 9 | 9 | GitHub integration | Authorization, token, webhook, isolation and sync-failure tests | Done (approved and committed 2026-12-17) |
-| 10–15 | 10–15 | Teams and billing, security review, quality, deployment prep, release candidate, review | See plan | Pending |
+| 10 | 10 | Teams: email invitations and member management (billing postponed, §5) | §6 Milestone 10 | Done (approved 2026-12-25, committed 2026-12-26) |
+| 11 | 11 | Security and reliability review, fixes, retention | §6 Milestone 11 | Done (approved 2026-12-26 and committed) |
+| 12 | 12 | Quality, accessibility and performance, one task at a time | §6 Milestone 12 | In progress: 1 of 7 tasks done |
+| 13–15 | 13–15 | Deployment prep, release candidate, review | See plan | Pending |
 
 ## 5. Decisions
+
+### Approved by the owner on 2026-12-26 (Milestone 11)
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Milestone 11 as built: the [security review](security/SECURITY_REVIEW.md), its fixes, and the deletion of expired data, including analyses beyond the latest 10 per project | Accepted |
+| 2 | Amendment to [ADR-0020](architecture/decisions/0020-github-app-integration.md): only repositories the linking user can access are offered | Accepted |
+
+Still open for the owner, before launch: whether and how users can delete their account, and owners a
+workspace (security review §4).
+
+### Approved by the owner on 2026-12-25 (Milestone 10)
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Milestone 10 as built: team invitations and member management, without billing or quotas | Accepted |
+| 2 | [ADR-0021](architecture/decisions/0021-workspace-invitations.md): invitations bound to the invited address and to the inviter's rights | Accepted |
+
+### Decided by the owner on 2026-12-20 (before Milestone 10)
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Postpone billing: no pricing models, plans or billing (mock or real) in the product for now; keep refining the product itself. Teams, invitations, roles and audit from Prompt 10 are not affected by this decision | Billing deferred until the owner reopens it |
 
 ### Approved by the owner on 2026-12-17 (Milestone 9)
 
@@ -369,6 +395,70 @@ Milestone 1 threat model and is unchanged.
 | Docker disk location or C: space | Approved in Milestone 4; still to be done (owner's clicks, see above) | Move Docker's disk image to D: |
 
 ## 6. Milestone log
+
+### Milestone 12 — Quality, accessibility and performance (started 2026-12-26)
+
+| # | Task | Status |
+|---|---|---|
+| 1 | Show hidden and right-to-left characters in repository paths and pull requests (SR-12, the last open finding of Milestone 11) | Done 2026-12-26 |
+| 2 | A general request limit per user (security review §4) | Next |
+| 3 | Reliable E2E runs on a busy machine: job-backed waits, one worker (R33) | Pending |
+| 4 | Measure and fix performance: NFR-PERF-1 to 3, query plans, large repositories (reference dataset needed) | Pending |
+| 5 | Accessibility and keyboard journeys, phone layouts (NFR-A11Y-1, AC-13) | Pending |
+| 6 | Loading and error states, pagination, useful logs | Pending |
+| 7 | Quality report with before and after evidence | Pending |
+
+**Task 1.** Tests first: 15 new unit and component cases, one changed, and the extended `web-security.spec.ts` failed on
+the old code (the E2E test against the old production build), then passed. `revealHidden` in
+`lib/format.ts` is display only; links and look-ups keep the real path. Names in Hebrew, Persian and
+Hindi, and emoji, stay as they are. Checks: Prettier, ESLint, types, 61 unit and component tests, build,
+and all 16 E2E tests in one run. The backend suite wasn't rerun: no Python file changed since its last
+full run.
+
+### Milestone 11 — Security and reliability review (2026-12-26)
+
+**Report:** [SECURITY_REVIEW.md](security/SECURITY_REVIEW.md). 12 findings (2 high, 3 medium, 7 low);
+11 fixed here, the last low one (SR-12) as Milestone 12's first task. High: linking GitHub offered repositories the user can't access
+(SR-01), and one account could stall the API (SR-02).
+
+**Built:** migration `0008` (repositories per GitHub installation, least-privilege retention rights);
+hourly deletion of expired rows and the latest-10 rule for analyses; body limit, separate pool for
+side writes, per-user hourly limits, edge timeouts; stricter production settings; safer redirects.
+
+| Check | Result |
+|---|---|
+| Backend suite, in parallel shards | 716 of 717 passed; one new test hit the tests' 1-second database connection timeout while five shards ran together, and passed when its file was rerun (34 passed with the AI tests) |
+| Ruff, mypy, import contracts | Clean |
+| Web: Prettier, ESLint, types, 46 unit and component tests, production build | Pass |
+| E2E (Edge, production build, separate stack) | 13 of 16 passed; the other 3 met the 20-an-hour limit on emailed links, used up by the hostile-value runs, and passed after resetting that counter |
+| pip-audit, `pnpm audit`, gitleaks | Nothing new (details in the report) |
+
+**Problems met:** repeating the stalled-upload attack after the first fix showed a second cause (nested
+connections from one pool), which the first regression test had missed.
+
+**Not done:** see the report's §4. Notably the sandbox still shares the worker's container, and
+accounts and workspaces can't be deleted. Orphaned files (R26) and the audit purge moved to Milestone 13.
+
+### Milestone 10 — Team invitations (2026-12-25)
+
+**Built** ([ADR-0021](architecture/decisions/0021-workspace-invitations.md)): migration
+`0007` (`invitations` with forced row-level security, outbox columns), invite, renew, revoke,
+preview and accept in `codeatlas.tenancy.invitations` with 5 API routes, the invitation email, a
+Members card in workspace settings (roles, remove, leave, invite, open invitations) and the
+`/invite` page. Also fixed: the overview and documentation pages scrolled sideways on narrow
+screens (long paths, the results digest).
+
+| Check | Result |
+|---|---|
+| Backend suite, in parallel shards in the container | 702 passed (11 new invitation tests, 3 new routes in the cross-tenant matrix); import contracts kept |
+| Ruff, mypy (native) | Clean |
+| Web: Prettier, ESLint, types, unit and component tests, production build | Pass; 42 tests (6 new) |
+| E2E (Edge, production build, a separate stack with its own database) | Full run: 14 of 16 passed, invitations included; the documentation and journey tests timed out with the machine at 100% CPU. Rerun alone: documentation passed, journey timed out again, then passed (57 s) once the other CodeAtlas stack was stopped |
+
+**Not done / limits:** no usage quotas or plan limits (postponed with billing). Expired invitations
+stay listed until the retention jobs (Milestone 11). `github.spec.ts` expects GitHub to be off, so it
+fails against a stack whose `.env` has a GitHub App configured. gitleaks and pip-audit weren't run
+(CI runs them); no dependency was added.
 
 ### Milestone 9 — GitHub integration (2026-12-16 to 2026-12-17)
 
@@ -777,8 +867,8 @@ Read-only inspection of the machine and tooling; created this file and `CLAUDE.m
 
 ## 7. Next actions
 
-1. Owner: give the go-ahead for Milestone 10 (teams and billing).
-2. Owner, optional and free: register a GitHub App and try the integration with a real repository
+1. Owner: say when to start Milestone 12's second task.
+2. Owner, optional: a GitHub App is configured locally; try the integration with a real repository
    ([steps](integrations/GITHUB.md)); keys go only into `.env`.
 3. Owner, when convenient: move Docker's disk image to D:.
-4. Claude, Milestone 10 (after the go-ahead): teams and billing (Prompt 10).
+4. Claude, on the owner's word: Milestone 12, task 2 (the list is in §6). Nothing since `e0f0b7e` is pushed.

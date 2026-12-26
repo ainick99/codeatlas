@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { useDiagnostics } from "@/lib/api/queries";
+import { revealHidden } from "@/lib/format";
 
 type Severity = "" | "error" | "warning" | "info";
 
@@ -93,7 +94,7 @@ export default function DiagnosticsPage() {
                         )}
                         className="font-mono text-[13px] text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-300"
                       >
-                        {item.file.path}
+                        {revealHidden(item.file.path)}
                         {item.line ? `:${item.line}` : ""}
                       </Link>
                     ) : (

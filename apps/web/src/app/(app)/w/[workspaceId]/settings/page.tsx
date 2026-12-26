@@ -7,6 +7,7 @@ import { Suspense, useId, useState } from "react";
 import { DisclosureDetails, unavailableText } from "@/components/ai/disclosure";
 import { FormError } from "@/components/auth/auth-layout";
 import { GitHubSettings } from "@/components/github/github-settings";
+import { MemberSettings } from "@/components/members/member-settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -113,6 +114,7 @@ export default function WorkspaceSettingsPage() {
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       </div>
+      <MemberSettings workspaceId={workspaceId} role={workspace?.role} />
       <Card aria-labelledby="ai-settings-title">
         <CardHeader
           id="ai-settings-title"

@@ -15,9 +15,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from codeatlas.api.errors import ApiError
 from codeatlas.core.config import Settings
+from codeatlas.core.errors import RateLimitedError
 from codeatlas.core.request_context import request_id_var
 from codeatlas.db.session import RlsContext, set_rls_context
 from codeatlas.identity.events import RequestMeta
+from codeatlas.identity.rate_limit import HOUR_SECONDS
 from codeatlas.identity.service import IdentityDeps
 from codeatlas.identity.sessions import Authenticated, authenticate, touch_session
 from codeatlas.identity.tokens import csrf_token_matches
@@ -101,7 +103,7 @@ def get_auth(request: Request, db: DbSession, settings: AppSettings) -> Authenti
         ):
             raise ApiError(403, "csrf_token_invalid", "The CSRF token is missing or invalid.")
     set_rls_context(db, RlsContext(user_id=auth.user.id))
-    touch_session(cast(Engine, request.app.state.engine), auth.session)
+    touch_session(cast(Engine, request.app.state.side_engine), auth.session)
     return auth
 
 
@@ -116,3 +118,21 @@ def get_workspace_access(
 
 
 Workspace = Annotated[WorkspaceAccess, Depends(get_workspace_access)]
+
+
+def enforce_hourly_limit(
+    identity: IdentityDeps,
+    meta: RequestMeta,
+    user_id: UUID,
+    purpose: str,
+    limit: int,
+    *,
+    key: str | None = None,
+) -> None:
+    """At most ``limit`` requests an hour for a purpose: per user, unless ``key`` is given."""
+    decision = identity.rate_limiter.hit(
+        purpose, key or str(user_id), limit=limit, window_seconds=HOUR_SECONDS
+    )
+    if not decision.allowed:
+        identity.events.record(f"rate_limited:{purpose}", user_id, meta)
+        raise RateLimitedError(decision.retry_after_seconds)

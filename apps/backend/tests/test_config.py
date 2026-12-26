@@ -80,6 +80,8 @@ def test_safe_production_settings_are_accepted() -> None:
     ("override", "message"),
     [
         ({"api_reload": True}, "api_reload must be false"),
+        ({"forwarded_allow_ips": "*"}, "forwarded_allow_ips must name the proxy"),
+        ({"github_api_url": "http://github.test"}, "GitHub URLs must use https"),
         ({"public_base_url": "http://codeatlas.example"}, "must use https"),
         ({"trusted_hosts": "*"}, "wildcard"),
         (

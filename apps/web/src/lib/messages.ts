@@ -5,6 +5,12 @@ const MESSAGES: Record<string, string> = {
   network_error: "The service can't be reached. Check your connection and retry.",
   invalid_credentials: "That email and password don't match an account.",
   sign_in_locked: "Too many failed attempts. Reset your password to sign in again.",
+  invalid_token: "This link is invalid, already used or expired. Ask for a new one.",
+  last_owner: "A workspace needs at least one owner. Make someone else an owner first.",
+  already_member: "That person is already a member.",
+  email_not_verified: "Confirm your own email address before inviting people.",
+  invitation_email_mismatch:
+    "This invitation was sent to a different email address than the one you're signed in with.",
   rate_limited: "Too many requests. Wait a moment and try again.",
   forbidden: "Your role in this workspace doesn't allow this.",
   not_found: "This page doesn't exist, or you don't have access to it.",

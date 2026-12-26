@@ -9,7 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { ErrorState, LoadingState, Notice } from "@/components/ui/states";
 import { type Schemas } from "@/lib/api/client";
 import { useSymbol } from "@/lib/api/queries";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, revealHidden } from "@/lib/format";
 
 import { fileHref, symbolHref } from "./snapshot-context";
 
@@ -49,7 +49,7 @@ export function SymbolDetail({
             href={fileHref(base, file.id, location)}
             className="font-mono text-[13px] text-indigo-700 underline-offset-2 hover:underline dark:text-indigo-300"
           >
-            {file.path}:{symbol.start_line}
+            {revealHidden(file.path)}:{symbol.start_line}
           </Link>
           {parent && (
             <>
@@ -84,7 +84,7 @@ export function SymbolDetail({
         <div>
           <ButtonLink size="sm" variant="secondary" href={`${base}/impact?file=${file.id}`}>
             <Crosshair aria-hidden className="size-4" />
-            Impact of changing {file.path.split("/").pop()}
+            Impact of changing {revealHidden(file.path.split("/").pop() ?? "")}
           </ButtonLink>
         </div>
       </div>
@@ -173,7 +173,7 @@ function References({ items, base, empty }: { items: Reference[]; base: string; 
             </Badge>
             {item.symbol && (
               <span className="text-xs text-slate-600 dark:text-slate-400">
-                {item.symbol.file.path}
+                {revealHidden(item.symbol.file.path)}
               </span>
             )}
           </li>

@@ -7,6 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { ErrorState, Spinner } from "@/components/ui/states";
 import { type Schemas } from "@/lib/api/client";
 import { useTree } from "@/lib/api/queries";
+import { revealHidden } from "@/lib/format";
 
 type Entry = Schemas["TreeEntryOut"];
 type SnapshotPath = { workspace_id: string; snapshot_id: string };
@@ -155,14 +156,13 @@ function TreeLevel(props: LevelProps) {
         const isSelected = !isFolder && entry.id === selectedFile;
         const tabbable = focused === null ? isRoot && position === 0 : focused === key;
         const status = entry.file?.status;
+        const name = revealHidden(entry.name);
         return (
           <li
             key={key}
             role="treeitem"
             aria-label={
-              status && status !== "analyzed"
-                ? `${entry.name}, ${status.replaceAll("_", " ")}`
-                : entry.name
+              status && status !== "analyzed" ? `${name}, ${status.replaceAll("_", " ")}` : name
             }
             aria-level={level}
             aria-expanded={isFolder ? isOpen : undefined}
@@ -212,7 +212,7 @@ function TreeLevel(props: LevelProps) {
               ) : (
                 <File aria-hidden className="size-4 shrink-0 text-slate-500" />
               )}
-              <span className="truncate font-mono text-[13px]">{entry.name}</span>
+              <span className="truncate font-mono text-[13px]">{name}</span>
               {status && status !== "analyzed" && (
                 <span className="ml-auto shrink-0 text-xs text-slate-600 dark:text-slate-400">
                   {status.replaceAll("_", " ")}

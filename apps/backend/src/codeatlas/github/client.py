@@ -188,11 +188,21 @@ class GitHubApp:
     # ------------------------------------------------------------ repositories
 
     def installation_repositories(self, token: str) -> list[Repository]:
+        """Every repository the installation covers, whoever is asking."""
+        return self._repositories("/installation/repositories", token)
+
+    def user_repositories(self, user_token: str, installation_id: int) -> list[Repository]:
+        """The installation's repositories that this user can access themselves."""
+        return self._repositories(
+            f"/user/installations/{int(installation_id)}/repositories", user_token
+        )
+
+    def _repositories(self, path: str, token: str) -> list[Repository]:
         repositories: list[Repository] = []
         for page in range(1, MAX_PAGES + 1):
             data = self._json(
                 "GET",
-                "/installation/repositories",
+                path,
                 token=token,
                 params={"per_page": 100, "page": page},
             )

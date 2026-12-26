@@ -142,7 +142,11 @@ def create_project(
         created_by=access.user_id,
     )
     db.add(project)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:  # a concurrent request took the name
+        db.rollback()
+        raise ProjectExistsError from exc
     record_event(
         db,
         organization_id=access.organization.id,

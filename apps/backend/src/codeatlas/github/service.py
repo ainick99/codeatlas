@@ -171,10 +171,19 @@ def complete_linking(
     ):
         raise InvalidTokenError("The GitHub authorization link is invalid, used or expired.")
     record.used_at = now
-    db.flush()
+    # Used up whatever GitHub answers, and no database connection is held while waiting for it.
+    db.commit()
     try:
         user_token = app.exchange_code(code, record.code_verifier, callback_url(settings))
         installations = app.user_installations(user_token)
+        # GitHub lists an installation to anyone who can access one of its repositories, while the
+        # installation's own token reads all of them: remember which ones this user can access.
+        accessible = {
+            found.id: set()
+            if found.suspended
+            else {item.id for item in app.user_repositories(user_token, found.id)}
+            for found in installations
+        }
     except GitHubError as exc:  # the user token is never stored or logged
         raise GitHubUnavailableError from exc
     linked = 0
@@ -197,12 +206,14 @@ def complete_linking(
                     else "User",
                     status=status.value,
                     linked_by=user_id,
+                    repository_ids=sorted(accessible[found.id]),
                 )
             )
             linked += 1
         else:
             existing.account_login = found.account_login
             existing.status = status.value
+            existing.repository_ids = sorted({*existing.repository_ids, *accessible[found.id]})
             existing.updated_at = now
     record_event(
         db,
@@ -261,10 +272,12 @@ def repositories(
     found = _installation(db, access, installation_ref)
     if found.status != InstallationStatus.ACTIVE.value:
         raise GitHubInstallationInactiveError
+    db.commit()  # hold no database connection while GitHub answers
     try:
-        return app.installation_repositories(app.installation_token(found.installation_id))
+        listed = app.installation_repositories(app.installation_token(found.installation_id))
     except GitHubError as exc:
         raise _github(exc) from exc
+    return [item for item in listed if item.id in set(found.repository_ids)]
 
 
 # ---------------------------------------------------------------- connecting repositories
@@ -326,6 +339,9 @@ def connect(
     found = _installation(db, access, installation_ref)
     if found.status != InstallationStatus.ACTIVE.value:
         raise GitHubInstallationInactiveError
+    if repository_id not in found.repository_ids:
+        raise GitHubRepositoryUnavailableError
+    db.commit()  # hold no database connection while GitHub answers
     try:
         repository = app.repository(app.installation_token(found.installation_id), repository_id)
     except GitHubError as exc:

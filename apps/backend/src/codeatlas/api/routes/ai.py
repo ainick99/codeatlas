@@ -13,12 +13,21 @@ from pydantic import BaseModel, Field
 
 from codeatlas.ai import service
 from codeatlas.ai.disclosure import Disclosure
-from codeatlas.api.deps import AppSettings, DbSession, Workspace
+from codeatlas.api.deps import (
+    AppSettings,
+    DbSession,
+    Identity,
+    Meta,
+    Workspace,
+    enforce_hourly_limit,
+)
 from codeatlas.api.errors import error_responses
 from codeatlas.api.routes.documents import DocumentRequestOut, DocumentSummaryOut
 from codeatlas.api.routes.jobs import JobOut
 
 router = APIRouter(prefix="/api/v1/orgs/{workspace_id}", tags=["ai"])
+
+EXPLANATIONS_PER_USER_PER_HOUR = 30
 
 
 class LinkOut(BaseModel):
@@ -111,7 +120,7 @@ def update_ai_settings(
 @router.post(
     "/snapshots/{snapshot_id}/files/{file_id}/explanations",
     status_code=202,
-    responses=error_responses(401, 403, 404, 409),
+    responses=error_responses(401, 403, 404, 409, 429),
 )
 def request_explanation(
     snapshot_id: UUID,
@@ -120,9 +129,12 @@ def request_explanation(
     db: DbSession,
     settings: AppSettings,
     response: Response,
+    identity: Identity,
+    meta: Meta,
 ) -> DocumentRequestOut:
     """Explain one parsed module with AI. 200 with the stored explanation when it exists, 202
     with the job otherwise; 409 says why AI isn't available (the product works without it)."""
+    enforce_hourly_limit(identity, meta, access.user_id, "ai:user", EXPLANATIONS_PER_USER_PER_HOUR)
     result = service.request_explanation(db, access, settings, snapshot_id, file_id)
     db.commit()
     if result.document is not None:
