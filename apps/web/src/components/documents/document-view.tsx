@@ -103,7 +103,7 @@ function BlockView({ block, fileLink }: { block: Block; fileLink: FileLink }): R
           {block.items.map((item) => (
             <div key={item.label} className="contents">
               <dt className="text-slate-600 dark:text-slate-400">{item.label}</dt>
-              <dd className="font-medium tabular-nums">
+              <dd className="min-w-0 font-medium break-words tabular-nums">
                 <CellView value={item.value} fileLink={fileLink} />
               </dd>
             </div>

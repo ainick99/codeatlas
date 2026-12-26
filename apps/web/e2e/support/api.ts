@@ -127,3 +127,16 @@ export async function uploadArchive(
     { path, csrfToken, bytes: Array.from(archive) },
   );
 }
+
+/** Fails if anything sticks out past the screen edge, outside boxes that scroll on their own. */
+export async function expectFitsWidth(page: Page, name: string) {
+  await page.waitForLoadState("networkidle");
+  const tooWide = await page.evaluate(() =>
+    [...document.querySelectorAll("body *")]
+      .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 1)
+      .filter((element) => !element.parentElement?.closest("[class*=overflow-]"))
+      .slice(0, 5)
+      .map((element) => `${element.tagName} ${element.getAttribute("class") ?? ""}`.trim()),
+  );
+  expect(tooWide, `${name} is wider than the screen`).toEqual([]);
+}

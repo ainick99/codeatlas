@@ -33,7 +33,7 @@ export function MeterList({
         const share = largest > 0 ? (row.value / largest) * 100 : 0;
         const figure = `${format(row.value)} ${row.value === 1 ? unit : units}`;
         return (
-          <li key={row.key} title={`${row.label}: ${figure}`} className="grid gap-1">
+          <li key={row.key} title={`${row.label}: ${figure}`} className="grid grid-cols-1 gap-1">
             <span className="flex items-baseline justify-between gap-3 text-sm">
               {row.href ? (
                 <Link
