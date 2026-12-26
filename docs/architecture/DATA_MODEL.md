@@ -353,7 +353,7 @@ marks the snapshot ready.
 
 | Milestone | Tables |
 |---|---|
-| M9 GitHub (implemented, migration 0006, [ADR-0020](decisions/0020-github-app-integration.md)) | Tenant-owned: `github_installations` (installation ID, account, status active/suspended/deleted; unique per workspace), `github_connections` (one repository per project; sync settings and status, last synced commit), `github_pull_requests` (metadata, changed file paths, head commit, its snapshot), `github_link_states` (hashed `state` and PKCE verifier, single use, 10 minutes). Not tenant data: `github_webhook_deliveries` (`delivery_id` primary key for replay protection, reduced summary, 7-day retention; the API may only insert). `source_uploads` gains `origin` (upload/github) and `commit_sha`. The worker's webhook routing may read installations and connections, and update an installation's status, only for the installation ID in `app.github_installation_id`. No tokens are stored |
+| M9 GitHub (implemented, migration 0006, [ADR-0020](decisions/0020-github-app-integration.md)) | Tenant-owned: `github_installations` (installation ID, account, status active/suspended/deleted, the repositories the people who linked it can access; unique per workspace), `github_connections` (one repository per project; sync settings and status, last synced commit), `github_pull_requests` (metadata, changed file paths, head commit, its snapshot), `github_link_states` (hashed `state` and PKCE verifier, single use, 10 minutes). Not tenant data: `github_webhook_deliveries` (`delivery_id` primary key for replay protection, reduced summary, 7-day retention; the API may only insert). `source_uploads` gains `origin` (upload/github) and `commit_sha`. The worker's webhook routing may read installations and connections, and update an installation's status, only for the installation ID in `app.github_installation_id`. No tokens are stored |
 | M10 Teams (implemented, migration 0007, [ADR-0021](decisions/0021-workspace-invitations.md)) | Tenant-owned: `invitations` (address, role, SHA-256 of the token once the email is sent, inviter, expiry; one per workspace and address; deleted when accepted or revoked). The API may read the single row whose hash is in `app.invitation_token_hash`, because its recipient isn't a member yet |
 | Billing (postponed, 2026-12-20) | `usage_counters` (per workspace and month), `billing_events` (mock provider, idempotent by event ID) |
 
@@ -411,20 +411,26 @@ These are estimates to be replaced by measurements in Milestone 12.
 
 ## 8. Retention and deletion
 
+The hourly deletions run outside any workspace context. Migration `0008` gives the worker `DELETE` on
+those tables, column-level `SELECT` where it had none, and policies on workspace tables that show it
+only rows already past their period.
+
 | Data | Retention (default) | Mechanism |
 |---|---|---|
 | Raw archives in object storage | Deleted 7 days after the analysis finishes (succeeded, failed or cancelled); archives rejected by the API are never stored | An `expire_archive` job per upload, scheduled when its analysis settles |
-| File content blobs | While any snapshot in the workspace references them | Removed by `purge_project` once no remaining snapshot in the workspace uses them (Milestone 6), under a per-workspace advisory lock shared with blob writes; the snapshot retention job will do the same |
-| Snapshots | Latest 10 per project | `prune_retention` job (not yet implemented: planned with the other retention jobs in Milestone 11) |
+| File content blobs | While any snapshot in the workspace references them | Removed by `purge_project` once no remaining snapshot in the workspace uses them (Milestone 6), under a per-workspace advisory lock shared with blob writes; snapshot retention does the same |
+| Snapshots | Latest 10 per project | Deleted after a newer analysis succeeds, with the contents only they used (`prune_snapshots`, Milestone 11); failed ones older than the oldest kept go too |
 | Deleted projects and workspaces | Hidden immediately; a project's rows and archives are purged by a `purge_project` job right away, after its running jobs stop (well within 24 hours); workspace deletion arrives later | `purge_project` (Milestone 4), `purge_workspace` jobs |
-| Sessions | Rows deleted 30 days after expiry or revocation | `prune_retention` |
-| Reset and verification tokens | Deleted 7 days after expiry or use | `prune_retention` |
-| Rate-limit buckets | Deleted after their window | `prune_retention` |
-| Failed sign-in counters | Deleted on a successful sign-in, password change or reset; a rule for stale rows comes with the retention jobs | Application, then `prune_retention` |
-| Security events | 90 days | `prune_retention` |
-| Audit events | 365 days | Maintenance purge |
-| AI usage records | 90 days | `prune_retention` |
-| Email outbox | 30 days after sent or failed | `prune_retention` |
+| Sessions | Rows deleted 30 days after expiry or revocation | The worker, hourly (`codeatlas.worker.retention`) |
+| Reset and verification tokens | Deleted 7 days after expiry or use | The worker, hourly (`codeatlas.worker.retention`) |
+| Rate-limit buckets | Deleted after their window | The worker, hourly (`codeatlas.worker.retention`) |
+| Failed sign-in counters | Deleted on a successful sign-in, password change or reset, or 30 days after the last failure; a locked address stays locked | Application, then the worker, hourly |
+| Security events | 90 days | The worker, hourly (`codeatlas.worker.retention`) |
+| Audit events | 365 days | Not implemented: needs a maintenance path outside the application roles (Milestone 13) |
+| Invitations | 30 days after expiry | The worker, hourly |
+| GitHub link states | 1 day after expiry | The worker, hourly |
+| AI usage records | 90 days | The worker, hourly (`codeatlas.worker.retention`) |
+| Email outbox | 30 days after sent or failed | The worker, hourly (`codeatlas.worker.retention`) |
 | Backups | Per backup policy (Milestone 13) | Deleted data remains in backups until they expire; documented for users |
 
 ## 9. Migrations

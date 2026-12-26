@@ -128,32 +128,47 @@ EXPECTED_GRANTS: dict[str, dict[str, set[str]]] = {
         "users": {"SELECT", "INSERT", "UPDATE"},
     },
     WORKER_ROLE: {
-        "ai_requests": {"SELECT", "INSERT", "UPDATE"},
+        "ai_requests": {"SELECT", "INSERT", "UPDATE", "DELETE"},
         "ai_settings": {"SELECT"},
         "alembic_version": {"SELECT"},
-        "analysis_snapshots": {"SELECT", "INSERT", "UPDATE"},
+        "analysis_snapshots": {"SELECT", "INSERT", "UPDATE", "DELETE"},
         "audit_events": {"SELECT", "INSERT"},
         "blobs": {"SELECT", "INSERT", "DELETE"},
         "dependency_edges": {"SELECT", "INSERT"},
         "diagnostics": {"SELECT", "INSERT"},
         "documents": {"SELECT", "INSERT"},
-        "email_outbox": {"SELECT", "UPDATE"},
-        "email_verification_tokens": {"SELECT", "INSERT", "UPDATE"},
+        "email_outbox": {"SELECT", "UPDATE", "DELETE"},
+        "email_verification_tokens": {"SELECT", "INSERT", "UPDATE", "DELETE"},
         "github_connections": {"SELECT", "UPDATE"},
         "github_installations": {"SELECT", "UPDATE"},
+        "github_link_states": {"DELETE"},
         "github_pull_requests": {"SELECT", "INSERT", "UPDATE"},
         "github_webhook_deliveries": {"SELECT", "UPDATE", "DELETE"},
-        "invitations": {"SELECT", "UPDATE"},
+        "invitations": {"SELECT", "UPDATE", "DELETE"},
         "jobs": {"SELECT", "INSERT", "UPDATE"},
-        "password_reset_tokens": {"SELECT", "INSERT", "UPDATE"},
+        "password_reset_tokens": {"SELECT", "INSERT", "UPDATE", "DELETE"},
         "projects": {"SELECT", "DELETE"},
+        "rate_limit_buckets": {"DELETE"},
+        "security_events": {"DELETE"},
+        "sign_in_failures": {"DELETE"},
         "snapshot_directories": {"SELECT", "INSERT"},
         "snapshot_files": {"SELECT", "INSERT"},
         "source_uploads": {"SELECT", "INSERT", "UPDATE"},
         "symbol_references": {"SELECT", "INSERT"},
         "symbols": {"SELECT", "INSERT"},
+        "user_sessions": {"DELETE"},
         "users": {"SELECT"},
     },
+}
+# Tables where a role may read some columns only: what the retention statements compare.
+EXPECTED_COLUMN_GRANTS = {
+    (WORKER_ROLE, "github_link_states", "expires_at"),
+    (WORKER_ROLE, "rate_limit_buckets", "window_start"),
+    (WORKER_ROLE, "security_events", "created_at"),
+    (WORKER_ROLE, "sign_in_failures", "consecutive_failures"),
+    (WORKER_ROLE, "sign_in_failures", "last_failure_at"),
+    (WORKER_ROLE, "user_sessions", "expires_at"),
+    (WORKER_ROLE, "user_sessions", "revoked_at"),
 }
 
 
@@ -173,6 +188,16 @@ def test_application_roles_have_only_the_privileges_their_code_needs(database: A
     actual: dict[str, dict[str, set[str]]] = {}
     for grantee, table, privilege in rows:
         actual.setdefault(grantee, {}).setdefault(table, set()).add(privilege)
+    with _admin(database) as conn:
+        columns = conn.execute(
+            "SELECT a.grantee, a.table_name, a.column_name "
+            "FROM information_schema.column_privileges AS a "
+            "WHERE a.table_schema = 'public' AND a.grantee <> %s AND NOT EXISTS ("
+            "SELECT 1 FROM information_schema.role_table_grants AS t WHERE t.grantee = a.grantee "
+            "AND t.table_name = a.table_name AND t.privilege_type = a.privilege_type)",
+            (OWNER_ROLE,),
+        ).fetchall()
+    assert set(columns) == EXPECTED_COLUMN_GRANTS
     assert actual == EXPECTED_GRANTS  # nothing for PUBLIC or any other role either
     assert can_create == (False, False)
 

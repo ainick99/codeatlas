@@ -108,6 +108,7 @@ class Settings(BaseSettings):
     archive_max_entry_bytes: int = Field(default=32 * MIB, ge=1024)
     archive_max_ratio: int = Field(default=200, ge=2)
     archive_retention_days: int = Field(default=7, ge=1, le=365)
+    snapshots_per_project: int = Field(default=10, ge=1, le=1000)  # older ones are deleted
 
     # Background jobs (SYSTEM_DESIGN §7).
     job_lease_seconds: int = Field(default=60, ge=10, le=3600)
@@ -225,6 +226,11 @@ class Settings(BaseSettings):
             problems.append("public_base_url must use https")
         if "*" in self.trusted_hosts:
             problems.append("trusted_hosts must not contain a wildcard")
+        if "*" in self.forwarded_allow_ips:
+            # Anyone could then choose the address that per-IP limits and security events use.
+            problems.append("forwarded_allow_ips must name the proxy, not a wildcard")
+        if self.github_api_url.scheme != "https" or self.github_web_url.scheme != "https":
+            problems.append("the GitHub URLs must use https")
         if PLACEHOLDER_MARKER in self.database_url.get_secret_value():
             problems.append("database_url still contains a placeholder password")
         if PLACEHOLDER_MARKER in self.csrf_secret.get_secret_value():

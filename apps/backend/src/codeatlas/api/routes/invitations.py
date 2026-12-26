@@ -7,13 +7,9 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from codeatlas.api.deps import Auth, DbSession, Identity, Meta, Workspace
+from codeatlas.api.deps import Auth, DbSession, Identity, Meta, Workspace, enforce_hourly_limit
 from codeatlas.api.errors import error_responses
 from codeatlas.api.routes.workspaces import WorkspaceOut
-from codeatlas.core.errors import RateLimitedError
-from codeatlas.identity.events import RequestMeta
-from codeatlas.identity.rate_limit import HOUR_SECONDS
-from codeatlas.identity.service import IdentityDeps
 from codeatlas.identity.validation import normalize_email
 from codeatlas.tenancy import invitations
 from codeatlas.tenancy.permissions import Permission, Role
@@ -55,15 +51,6 @@ class InvitationPreviewOut(BaseModel):
     expires_at: datetime
 
 
-def _limit(
-    identity: IdentityDeps, meta: RequestMeta, user_id: UUID, purpose: str, key: str, limit: int
-) -> None:
-    decision = identity.rate_limiter.hit(purpose, key, limit=limit, window_seconds=HOUR_SECONDS)
-    if not decision.allowed:
-        identity.events.record(f"rate_limited:{purpose}", user_id, meta)
-        raise RateLimitedError(decision.retry_after_seconds)
-
-
 @router.get("/orgs/{workspace_id}/invitations", responses=error_responses(401, 403, 404))
 def list_invitations(access: Workspace, db: DbSession) -> list[InvitationOut]:
     return [
@@ -84,8 +71,10 @@ def create_invitation(
     access.require(Permission.MEMBERS_MANAGE)
     address = normalize_email(body.email)
     user_id = auth.user.id
-    _limit(identity, meta, user_id, "invite:user", str(user_id), INVITATIONS_PER_USER_PER_HOUR)
-    _limit(identity, meta, user_id, "invite:address", address, INVITATIONS_PER_ADDRESS_PER_HOUR)
+    enforce_hourly_limit(identity, meta, user_id, "invite:user", INVITATIONS_PER_USER_PER_HOUR)
+    enforce_hourly_limit(
+        identity, meta, user_id, "invite:address", INVITATIONS_PER_ADDRESS_PER_HOUR, key=address
+    )
     record = invitations.invite(
         db,
         access,
@@ -112,7 +101,7 @@ def preview_invitation(
 ) -> InvitationPreviewOut:
     """What the signed-in user is about to join. A POST, so the token stays out of URLs and logs."""
     user_id = auth.user.id
-    _limit(identity, meta, user_id, "invitation:user", str(user_id), TOKEN_USES_PER_USER_PER_HOUR)
+    enforce_hourly_limit(identity, meta, user_id, "invitation:user", TOKEN_USES_PER_USER_PER_HOUR)
     opened = invitations.open_invitation(db, auth.user, body.token)
     return InvitationPreviewOut(
         workspace_name=opened.workspace.name,
@@ -127,6 +116,6 @@ def accept_invitation(
     body: InvitationTokenIn, auth: Auth, db: DbSession, identity: Identity, meta: Meta
 ) -> WorkspaceOut:
     user_id = auth.user.id
-    _limit(identity, meta, user_id, "invitation:user", str(user_id), TOKEN_USES_PER_USER_PER_HOUR)
+    enforce_hourly_limit(identity, meta, user_id, "invitation:user", TOKEN_USES_PER_USER_PER_HOUR)
     workspace, role = invitations.accept_invitation(db, auth.user, body.token)
     return WorkspaceOut.of(workspace, role)

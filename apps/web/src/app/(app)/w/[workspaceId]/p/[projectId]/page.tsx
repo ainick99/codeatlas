@@ -64,7 +64,7 @@ export default function ProjectPage() {
         <CardHeader
           id="upload-heading"
           title={latest ? "Analyze a new version" : "Upload the repository"}
-          description="Each upload creates a new analysis; earlier ones stay in the history."
+          description="Each upload creates a new analysis; the latest 10 are kept."
         />
         {writable ? (
           <UploadPanel workspaceId={workspaceId} projectId={projectId} />

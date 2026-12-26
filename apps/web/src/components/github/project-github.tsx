@@ -113,6 +113,11 @@ function Connect({ path, writable }: { path: Path; writable: boolean }) {
         <LoadingState label="Loading repositories…" />
       ) : repositories.isError ? (
         <ErrorState error={repositories.error} onRetry={() => repositories.refetch()} />
+      ) : repositories.data.length === 0 ? (
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          No repositories are available. Only repositories that the person who linked GitHub can
+          access are offered; an owner or admin can link it again in workspace settings.
+        </p>
       ) : (
         <SelectField
           label="Repository"

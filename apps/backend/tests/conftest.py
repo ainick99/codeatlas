@@ -194,6 +194,7 @@ def app(db_settings: Settings) -> Iterator[FastAPI]:
     application = create_app(db_settings)
     yield application
     application.state.engine.dispose()
+    application.state.side_engine.dispose()
 
 
 # ------------------------------------------------------------------ API clients

@@ -3,7 +3,7 @@
 Turn an unfamiliar repository into an explorable, searchable map, built from static evidence and
 never by running the code.
 
-> **Status: Milestone 10 of 15 — team invitations.** Upload a ZIP or import a repository from
+> **Status: Milestone 11 of 15 — security review.** Upload a ZIP or import a repository from
 > GitHub, explore it in the browser, generate documentation from the analysis and see what a pull
 > request affects. Teams work by email invitation; billing is postponed, and
 > deployment arrives in a later milestone. Progress, decisions and verification evidence are tracked in

@@ -26,12 +26,16 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${formatNumber(count)} ${count === 1 ? one : many}`;
 }
 
-/** A redirect target from the query string, accepted only if it stays on this site. */
+/**
+ * A redirect target from the query string, accepted only if it stays on this site. Resolved the
+ * way the browser will: it drops tabs and line breaks, so "/\t/evil.example" leaves the site.
+ */
 export function safeNext(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
-    return "/app";
-  }
-  return value;
+  if (!value?.startsWith("/")) return "/app";
+  const base = "http://this-site.invalid";
+  const url = URL.canParse(value, base) ? new URL(value, base) : null;
+  if (!url || url.origin !== base || url.pathname.startsWith("//")) return "/app";
+  return url.pathname + url.search + url.hash;
 }
 
 /** Adds the current URL fragment, which carries an invitation's token through sign-in. */

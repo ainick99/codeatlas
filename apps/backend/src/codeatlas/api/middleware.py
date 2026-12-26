@@ -13,9 +13,10 @@ import time
 import uuid
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from codeatlas.api.errors import internal_error_response
+from codeatlas.api.errors import internal_error_response, problem_response
 from codeatlas.core.request_context import request_id_var
 
 logger = logging.getLogger("codeatlas.api.request")
@@ -83,3 +84,38 @@ class RequestContextMiddleware:
                 },
             )
             request_id_var.reset(token)
+
+
+MAX_BODY_BYTES = 1024 * 1024
+# These two stream their bodies and enforce their own limits.
+_STREAMED_BODIES = re.compile(r"/api/v1/(?:orgs/[^/]+/projects/[^/]+/uploads|github/webhooks)")
+
+
+class BodyLimitMiddleware:
+    """Refuses large JSON bodies: the framework reads a whole body into memory, and parses it,
+    before any route or sign-in check runs."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or _STREAMED_BODIES.fullmatch(scope["path"]):
+            await self.app(scope, receive, send)
+            return
+        declared = Headers(scope=scope).get("content-length", "")
+        if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+            await problem_response(413, detail="The request body is too large.")(
+                scope, receive, send
+            )
+            return
+        received = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > MAX_BODY_BYTES:  # sent in chunks, without declaring a length
+                raise HTTPException(413, "The request body is too large.")
+            return message
+
+        await self.app(scope, limited_receive, send)

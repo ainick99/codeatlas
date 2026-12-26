@@ -15,15 +15,21 @@ from fastapi import APIRouter, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from codeatlas.api.deps import AppSettings, Blobs, DbSession, Identity, Meta, Workspace
+from codeatlas.api.deps import (
+    AppSettings,
+    Blobs,
+    DbSession,
+    Identity,
+    Meta,
+    Workspace,
+    enforce_hourly_limit,
+)
 from codeatlas.api.errors import error_responses
 from codeatlas.api.routes.jobs import JobOut
 from codeatlas.core.errors import (
-    RateLimitedError,
     UnsupportedMediaTypeError,
     UploadTooLargeError,
 )
-from codeatlas.identity.rate_limit import HOUR_SECONDS
 from codeatlas.ingestion import service as ingestion
 from codeatlas.ingestion.models import SourceUpload
 from codeatlas.projects import service
@@ -31,12 +37,14 @@ from codeatlas.projects.service import ProjectView
 from codeatlas.snapshots.models import AnalysisSnapshot
 from codeatlas.storage.scratch import scratch_directory
 from codeatlas.tenancy.permissions import Permission
+from codeatlas.tenancy.service import open_workspace
 
 router = APIRouter(prefix="/api/v1/orgs/{workspace_id}/projects", tags=["projects"])
 
 UPLOAD_MEDIA_TYPES = frozenset(
     {"application/zip", "application/x-zip-compressed", "application/octet-stream"}
 )
+PROJECTS_PER_USER_PER_HOUR = 60
 IDEMPOTENCY_KEY = r"^[\x21-\x7e]{1,255}$"  # printable ASCII, as clients generate them
 
 
@@ -155,8 +163,13 @@ def list_projects(access: Workspace, db: DbSession) -> list[ProjectOut]:
     return [ProjectOut.of(view) for view in service.list_projects(db, access)]
 
 
-@router.post("", status_code=201, responses=error_responses(401, 403, 404, 409))
-def create_project(body: ProjectIn, access: Workspace, db: DbSession) -> ProjectOut:
+@router.post("", status_code=201, responses=error_responses(401, 403, 404, 409, 429))
+def create_project(
+    body: ProjectIn, access: Workspace, db: DbSession, identity: Identity, meta: Meta
+) -> ProjectOut:
+    enforce_hourly_limit(
+        identity, meta, access.user_id, "project_create:user", PROJECTS_PER_USER_PER_HOUR
+    )
     return ProjectOut.of(
         service.create_project(db, access, name=body.name, description=body.description)
     )
@@ -196,12 +209,7 @@ def list_uploads(project_id: UUID, access: Workspace, db: DbSession) -> list[Upl
 
 
 def _limit_uploads(identity: Identity, access: Workspace, meta: Meta, limit: int) -> None:
-    decision = identity.rate_limiter.hit(
-        "upload:user", str(access.user_id), limit=limit, window_seconds=HOUR_SECONDS
-    )
-    if not decision.allowed:
-        identity.events.record("rate_limited:upload", access.user_id, meta)
-        raise RateLimitedError(decision.retry_after_seconds)
+    enforce_hourly_limit(identity, meta, access.user_id, "upload:user", limit)
 
 
 @router.post(
@@ -244,6 +252,9 @@ async def upload_archive(
     if declared is not None and declared.isdigit() and int(declared) > limit:
         raise UploadTooLargeError(f"Uploads are limited to {limit // (1024 * 1024)} MiB.")
 
+    # Return the database connection to the pool: receiving the body takes as long as the client
+    # likes, and a few stalled uploads would otherwise hold every connection.
+    await run_in_threadpool(db.commit)
     with scratch_directory(settings.work_root.resolve(), "upload-") as scratch:
         archive = scratch / "upload.zip"
         digest = hashlib.sha256()
@@ -257,6 +268,9 @@ async def upload_archive(
                     )
                 digest.update(chunk)
                 handle.write(chunk)
+        # Checked again: access or the project may be gone by the time the body has arrived.
+        access = await run_in_threadpool(open_workspace, db, access.organization.id, access.user_id)
+        project = await run_in_threadpool(service.load_project, db, access, project_id)
         accepted = await run_in_threadpool(
             ingestion.accept_upload,
             db,

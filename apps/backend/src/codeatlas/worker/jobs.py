@@ -45,7 +45,7 @@ from codeatlas.ingestion.service import archive_limits
 from codeatlas.jobs import queue
 from codeatlas.jobs.models import Job, JobKind, JobStatus
 from codeatlas.projects.models import Project
-from codeatlas.snapshots.models import AnalysisSnapshot, Blob, SnapshotFile
+from codeatlas.snapshots.models import AnalysisSnapshot, Blob, SnapshotFile, SnapshotStatus
 from codeatlas.snapshots.persist import lock_workspace_blobs, persist_snapshot, store_contents
 from codeatlas.snapshots.queries import EXPLORABLE
 from codeatlas.snapshots.service import AnalysisTarget, Outcome, settle_analysis
@@ -238,6 +238,54 @@ def analyze_upload(ctx: JobContext) -> None:
                 db, target, outcome=Outcome.SUCCEEDED, settings=ctx.settings, results=results
             )
             ctx.succeed(db)
+    if ctx.job.project_id is not None:
+        try:
+            prune_snapshots(ctx, ctx.job.project_id)
+        except Exception:  # the analysis is done; the next one tries again
+            logger.exception("old analyses couldn't be deleted")
+
+
+def prune_snapshots(ctx: JobContext, project_id: uuid.UUID) -> None:
+    """Keep a project's latest analyses with results (NFR-PRIV-3); delete everything older, with
+    the contents only they used. Failed analyses never push out a usable one."""
+    organization_id = ctx.job.organization_id
+    of_project = (
+        AnalysisSnapshot.organization_id == organization_id,
+        AnalysisSnapshot.project_id == project_id,
+    )
+    with ctx.session() as db:
+        oldest_kept = db.scalar(
+            select(AnalysisSnapshot.created_at)
+            .where(*of_project, AnalysisSnapshot.status.in_(EXPLORABLE))
+            .order_by(AnalysisSnapshot.created_at.desc())
+            .offset(ctx.settings.snapshots_per_project - 1)
+            .limit(1)
+        )
+        if oldest_kept is None:
+            return
+        old = db.scalars(
+            select(AnalysisSnapshot.id).where(
+                *of_project,
+                AnalysisSnapshot.created_at < oldest_kept,
+                AnalysisSnapshot.status != SnapshotStatus.PENDING.value,
+            )
+        ).all()
+        if not old:
+            return
+        # Files, symbols, documents and the rest go with them (ON DELETE CASCADE).
+        db.execute(delete(AnalysisSnapshot).where(*of_project, AnalysisSnapshot.id.in_(old)))
+        removed = remove_unused_blobs(ctx, db)
+        record_event(
+            db,
+            organization_id=organization_id,
+            actor_user_id=None,
+            action="snapshots.pruned",
+            target_type="project",
+            target_id=project_id,
+            project_id=project_id,
+            details={"snapshots": len(old), "contents": removed},
+        )
+        db.commit()
 
 
 def settle_analysis_failure(

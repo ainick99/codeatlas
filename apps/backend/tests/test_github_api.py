@@ -79,6 +79,7 @@ class FakeGitHub:
     heads: dict[str, str] = field(default_factory=lambda: {"main": SHA_1})
     archive_host: str = "codeload.github.com"
     user_installations: list[int] = field(default_factory=lambda: [INSTALLATION])
+    user_repositories: list[int] = field(default_factory=lambda: [REPO_ID, OTHER_REPO_ID])
     challenges: list[str] = field(default_factory=list)
     token_requests: list[dict[str, Any]] = field(default_factory=list)
     calls: list[str] = field(default_factory=list)
@@ -124,6 +125,10 @@ class FakeGitHub:
             ]
             items.append({"id": 999, "app_id": 1, "account": {"login": "x"}, "target_type": "User"})
             return httpx2.Response(200, json={"total_count": len(items), "installations": items})
+        if path.startswith("/user/installations/"):  # what this user can access themselves
+            assert auth == "Bearer ghu_user_token"
+            items = [self.repo(number) for number in self.user_repositories]
+            return httpx2.Response(200, json={"repositories": items})
         if path.startswith("/app/installations/"):
             claims = jwt.decode(auth.removeprefix("Bearer "), self.public_key, algorithms=["RS256"])
             assert claims["iss"] == CLIENT_ID
@@ -312,6 +317,35 @@ def test_linking_adds_only_installations_the_user_can_access(
     assert [(i["installation_id"], i["account_login"]) for i in status["installations"]] == [
         (INSTALLATION, f"org{INSTALLATION}")
     ]  # the other app's installation (999) was ignored
+
+
+def test_only_repositories_the_linking_user_can_access_are_offered(
+    tenants: Any, fake: FakeGitHub
+) -> None:
+    """GitHub lists an installation to a collaborator on one repository, but the installation's
+    token reads them all: the others must stay out of reach."""
+    fake.user_repositories = [OTHER_REPO_ID]
+    installation = linked_installation(tenants)
+    base = f"/api/v1/orgs/{tenants.workspace_a}"
+    project = tenants.alice.create_project(tenants.workspace_a, "Demo")
+
+    listed = tenants.alice.get(f"{base}/github/installations/{installation}/repositories").json()
+    refused = tenants.alice.put(
+        f"{base}/projects/{project}/github",
+        json={"installation_id": installation, "repository_id": REPO_ID},
+    )
+
+    assert [repo["id"] for repo in listed] == [OTHER_REPO_ID]
+    assert (refused.status_code, refused.json()["code"]) == (409, "github_repository_unavailable")
+
+    # Someone with more access links it too: the workspace gains what they can access.
+    fake.user_repositories = [REPO_ID]
+    assert callback(tenants.dave, link(tenants, tenants.dave)).status_code == 303
+    allowed = tenants.alice.put(
+        f"{base}/projects/{project}/github",
+        json={"installation_id": installation, "repository_id": REPO_ID},
+    )
+    assert allowed.status_code == 201, allowed.text
 
 
 @pytest.mark.parametrize("member", ["bob", "carol"])

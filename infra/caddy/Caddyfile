@@ -4,6 +4,14 @@
 {
 	admin off
 	auto_https off
+	# Clients that send very slowly, or nothing at all, are disconnected.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10m
+			idle 2m
+		}
+	}
 }
 
 :8080 {

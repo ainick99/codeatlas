@@ -253,6 +253,7 @@ Errors use RFC 9457 problem details (`application/problem+json`) with a stable `
 | 404 | `not_found` | Unknown resource, or one the user can't see |
 | 409 | `email_taken`, `last_owner`, `project_exists`, `job_not_cancellable`, `job_not_retryable`, `snapshot_not_ready`, `not_explainable` | Conflicts with the current state |
 | 409 | `ai_not_configured`, `ai_key_missing`, `ai_disabled`, `disclosure_outdated`, `ai_budget_exhausted` | AI explanations aren't available for this request; everything else keeps working |
+| 413 | `payload_too_large` | A JSON body over 1 MiB, or a webhook over 5 MiB |
 | 413 | `upload_too_large` | The upload is over 50 MiB (refused while it streams) |
 | 415 | `unsupported_media_type` | The upload isn't sent as `application/zip` |
 | 422 | `validation_error`, `weak_password`, `incorrect_password` | Invalid input; `weak_password` lists the policy problems, `incorrect_password` means the current password was wrong |

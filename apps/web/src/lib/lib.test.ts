@@ -37,6 +37,10 @@ describe("safeNext", () => {
     ["https://evil.example", "/app"],
     ["//evil.example/path", "/app"],
     ["/\\evil.example", "/app"],
+    ["/\t/evil.example", "/app"],
+    ["/\n/evil.example", "/app"],
+    ["/.//evil.example", "/app"],
+    ["/invite?a=1#b", "/invite?a=1#b"],
     ["javascript:alert(1)", "/app"],
   ])("only follows %s if it stays on this site", (value, expected) => {
     expect(safeNext(value)).toBe(expected);

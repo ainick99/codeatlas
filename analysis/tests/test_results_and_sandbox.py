@@ -214,6 +214,11 @@ def test_resource_limits_are_lowered_for_good() -> None:
             "    resource.setrlimit(resource.RLIMIT_AS, (2**40, 2**40))",
             "except ValueError:",
             "    print('raise refused')",
+            "import os",
+            "try:",
+            "    os.fork()",
+            "except BlockingIOError:",
+            "    print('fork refused')",
         ]
     )
 
@@ -229,3 +234,4 @@ def test_resource_limits_are_lowered_for_good() -> None:
     assert finished.returncode == 0, finished.stderr
     assert "(536870912, 536870912) (30, 30) (0, 0)" in finished.stdout
     assert "raise refused" in finished.stdout
+    assert "fork refused" in finished.stdout

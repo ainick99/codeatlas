@@ -13,14 +13,21 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 
-from codeatlas.api.deps import AppSettings, DbSession, Workspace
+from codeatlas.api.deps import (
+    AppSettings,
+    DbSession,
+    Identity,
+    Meta,
+    Workspace,
+    enforce_hourly_limit,
+)
 from codeatlas.api.errors import ApiError, error_responses
 from codeatlas.api.routes.jobs import JobOut
 from codeatlas.api.routes.snapshots import CaveatOut, DependentOut, FileRefOut
@@ -38,6 +45,18 @@ from codeatlas.projects.service import load_project
 from codeatlas.snapshots import queries
 
 router = APIRouter(prefix="/api/v1", tags=["github"])
+
+# Each of these calls GitHub or queues an import that does.
+GITHUB_REQUESTS_PER_USER_PER_HOUR = 60
+
+
+def _limited(access: Workspace, identity: Identity, meta: Meta) -> None:
+    enforce_hourly_limit(
+        identity, meta, access.user_id, "github:user", GITHUB_REQUESTS_PER_USER_PER_HOUR
+    )
+
+
+Limited = Depends(_limited)
 ORG = "/orgs/{workspace_id}"
 PROJECT = ORG + "/projects/{project_id}"
 
@@ -215,7 +234,9 @@ def get_github(access: Workspace, db: DbSession, settings: AppSettings) -> GitHu
     )
 
 
-@router.post(ORG + "/github/link", responses=error_responses(401, 403, 404, 409))
+@router.post(
+    ORG + "/github/link", responses=error_responses(401, 403, 404, 409, 429), dependencies=[Limited]
+)
 def start_link(access: Workspace, db: DbSession, settings: AppSettings) -> GitHubLinkOut:
     """Owners and admins: start GitHub authorization to link the installations you can access."""
     app = _app(settings)
@@ -272,7 +293,8 @@ def unlink_installation(installation_id: uuid.UUID, access: Workspace, db: DbSes
 
 @router.get(
     ORG + "/github/installations/{installation_id}/repositories",
-    responses=error_responses(401, 403, 404, 409, 503),
+    responses=error_responses(401, 403, 404, 409, 429, 503),
+    dependencies=[Limited],
 )
 def list_repositories(
     installation_id: uuid.UUID, access: Workspace, db: DbSession, settings: AppSettings
@@ -304,7 +326,10 @@ def get_project_github(project_id: uuid.UUID, access: Workspace, db: DbSession) 
 
 
 @router.put(
-    PROJECT + "/github", status_code=201, responses=error_responses(401, 403, 404, 409, 503)
+    PROJECT + "/github",
+    status_code=201,
+    responses=error_responses(401, 403, 404, 409, 429, 503),
+    dependencies=[Limited],
 )
 def connect_repository(
     project_id: uuid.UUID, body: ConnectIn, access: Workspace, db: DbSession, settings: AppSettings
@@ -355,7 +380,10 @@ def disconnect_repository(project_id: uuid.UUID, access: Workspace, db: DbSessio
 
 
 @router.post(
-    PROJECT + "/github/sync", status_code=202, responses=error_responses(401, 403, 404, 409)
+    PROJECT + "/github/sync",
+    status_code=202,
+    responses=error_responses(401, 403, 404, 409, 429),
+    dependencies=[Limited],
 )
 def sync_repository(
     project_id: uuid.UUID, access: Workspace, db: DbSession, settings: AppSettings
@@ -379,7 +407,8 @@ def list_pull_requests(
 @router.post(
     PROJECT + "/pull-requests/{number}/analyze",
     status_code=202,
-    responses=error_responses(401, 403, 404, 409),
+    responses=error_responses(401, 403, 404, 409, 429),
+    dependencies=[Limited],
 )
 def analyze_pull_request(
     project_id: uuid.UUID, number: int, access: Workspace, db: DbSession, settings: AppSettings
